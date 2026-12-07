@@ -55,7 +55,7 @@ struct PoolsuiteTopBar: View {
                 }
             case .title(let text):
                 Text(text)
-                    .font(Poolsuite.Fonts.display(21))
+                    .font(Poolsuite.Fonts.display(22))
                     .foregroundStyle(Poolsuite.pal.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -83,8 +83,8 @@ struct PoolsuiteTopBar: View {
             Poolsuite.interact()
             action()
         } label: {
-            PixelGlyph(kind: glyph, size: 20, color: Poolsuite.pal.ink)
-                .frame(width: 40, height: 40)
+            PixelGlyph(kind: glyph, size: 21, color: Poolsuite.pal.ink)
+                .frame(width: 42, height: 42)
                 .background(Poolsuite.pal.background)
                 .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous)
@@ -132,10 +132,10 @@ struct PoolsuiteTabBar: View {
                                    color: isActive ? Poolsuite.pal.ink : Poolsuite.pal.ink.opacity(0.55))
                             .frame(height: 24)
                         Text(tab.title)
-                            .font(Poolsuite.Fonts.pixel(9, bold: isActive))
+                            .font(Poolsuite.Fonts.pixel(10, bold: isActive))
                             .foregroundStyle(isActive ? Poolsuite.pal.ink : Poolsuite.pal.ink.opacity(0.55))
                     }
-                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .frame(maxWidth: .infinity, minHeight: 52)
                     .padding(.vertical, 6)
                     .background(isActive ? Poolsuite.pal.pressed : Color.clear)
                     .overlay(alignment: .top) {
@@ -214,7 +214,7 @@ struct TransportBar: View {
                     default: break
                     }
                 },
-                cellWidth: 64
+                cellWidth: 68
             )
             Spacer(minLength: 4)
             SpeakerGrille(width: 84)
@@ -230,9 +230,9 @@ struct TransportBar: View {
                     default: break
                     }
                 },
-                cellWidth: 64
+                cellWidth: 68
             )
         }
-        .frame(height: 56)
+        .frame(height: 58)
     }
 }

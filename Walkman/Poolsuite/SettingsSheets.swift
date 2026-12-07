@@ -12,9 +12,9 @@ struct PixelToggleStyle: ToggleStyle {
                 configuration.label
                 Spacer()
                 Text(configuration.isOn ? "ON" : "OFF")
-                    .font(Poolsuite.Fonts.pixel(10, bold: true))
+                    .font(Poolsuite.Fonts.pixel(11, bold: true))
                     .foregroundStyle(Poolsuite.pal.ink)
-                    .frame(width: 34, alignment: .trailing)
+                    .frame(width: 36, alignment: .trailing)
                 ZStack {
                     Rectangle()
                         .fill(configuration.isOn ? Poolsuite.pal.accent : Poolsuite.pal.background)
@@ -47,15 +47,15 @@ private struct SheetScaffold<Content: View>: View {
             VStack(spacing: 0) {
                 HStack {
                     Text(title)
-                        .font(Poolsuite.Fonts.display(21))
+                        .font(Poolsuite.Fonts.display(22))
                         .foregroundStyle(Poolsuite.pal.ink)
                     Spacer()
                     Button {
                         Poolsuite.interact()
                         dismiss()
                     } label: {
-                        PixelGlyph(kind: .stop, size: 16, color: Poolsuite.pal.ink)
-                            .frame(width: 34, height: 34)
+                        PixelGlyph(kind: .stop, size: 18, color: Poolsuite.pal.ink)
+                            .frame(width: 40, height: 40)
                             .overlay(Rectangle().stroke(Poolsuite.pal.ink, lineWidth: 2))
                     }
                     .buttonStyle(.plain)
@@ -66,8 +66,8 @@ private struct SheetScaffold<Content: View>: View {
                 .padding(.bottom, 10)
                 .overlay(Rectangle().fill(Poolsuite.pal.ink).frame(height: 2), alignment: .bottom)
                 ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 14) { content() }
-                        .padding(16)
+                    VStack(alignment: .leading, spacing: 16) { content() }
+                        .padding(18)
                 }
             }
         }
@@ -76,7 +76,7 @@ private struct SheetScaffold<Content: View>: View {
 
 private func sheetLabel(_ text: String) -> some View {
     Text(text)
-        .font(Poolsuite.Fonts.pixel(10, bold: true))
+        .font(Poolsuite.Fonts.pixel(11, bold: true))
         .tracking(1.5)
         .foregroundStyle(Poolsuite.pal.inkMuted)
         .padding(.top, 6)
@@ -121,15 +121,15 @@ struct SettingsSheet: View {
             VStack(spacing: 0) {
                 Toggle(isOn: $sfxOn) {
                     Text("Click sounds")
-                        .font(Poolsuite.Fonts.pixel(11, bold: true))
+                        .font(Poolsuite.Fonts.pixel(12, bold: true))
                         .foregroundStyle(Poolsuite.pal.ink)
                 }
                 .toggleStyle(PixelToggleStyle())
-                .padding(12)
+                .padding(13)
                 Hairline()
                 Toggle(isOn: $hapticsOn) {
                     Text("Haptics")
-                        .font(Poolsuite.Fonts.pixel(11, bold: true))
+                        .font(Poolsuite.Fonts.pixel(12, bold: true))
                         .foregroundStyle(Poolsuite.pal.ink)
                 }
                 .toggleStyle(PixelToggleStyle())
@@ -153,7 +153,7 @@ struct SettingsSheet: View {
                     .font(Poolsuite.Fonts.pixel(10))
                     .foregroundStyle(Poolsuite.pal.ink)
                 Text("A love letter to poolside radio, rebuilt from scratch. Not affiliated with Poolsuite.")
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .foregroundStyle(Poolsuite.pal.inkMuted)
             }
             .padding(12)
@@ -212,13 +212,13 @@ struct MemberCardView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             PoolsuiteLogo(size: 17)
                             Text("MEMBER IN GOOD STANDING")
-                                .font(Poolsuite.Fonts.pixel(6))
+                                .font(Poolsuite.Fonts.pixel(7))
                                 .foregroundStyle(Poolsuite.pal.accent)
                                 .tracking(1.2)
                         }
                         Spacer()
                         PalmGlyph(color: Poolsuite.pal.accent)
-                            .frame(width: 34, height: 34)
+                            .frame(width: 40, height: 40)
                     }
                     .padding(.horizontal, 12)
                     .padding(.top, 12)
@@ -231,7 +231,7 @@ struct MemberCardView: View {
                             .foregroundStyle(Color(hex: "F7E9E4"))
                             .lineLimit(1).minimumScaleFactor(0.6)
                         Text(MemberCard.title(for: titleIndex))
-                            .font(Poolsuite.Fonts.pixel(7))
+                            .font(Poolsuite.Fonts.pixel(8))
                             .foregroundStyle(Color(hex: "E8A33D"))
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
@@ -243,7 +243,7 @@ struct MemberCardView: View {
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("MEMBER NO.")
-                                .font(Poolsuite.Fonts.pixel(6))
+                                .font(Poolsuite.Fonts.pixel(7))
                                 .foregroundStyle(Color(hex: "8A8A8A"))
                             Text(memberNo)
                                 .font(Poolsuite.Fonts.pixel(12, bold: true))
@@ -327,10 +327,10 @@ struct ThemeSheet: View {
                         swatch(for: skin)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(skin.title)
-                                .font(Poolsuite.Fonts.pixel(12, bold: true))
+                                .font(Poolsuite.Fonts.pixel(13, bold: true))
                                 .foregroundStyle(Poolsuite.pal.ink)
                             Text(skinDescription(skin))
-                                .font(.system(size: 11))
+                                .font(.system(size: 12))
                                 .foregroundStyle(Poolsuite.pal.inkMuted)
                         }
                         Spacer()
@@ -390,7 +390,7 @@ struct RemoteSheet: View {
             sheetLabel("AIRPLAY & DEVICES")
             VStack(alignment: .leading, spacing: 10) {
                 Text("Route audio between this phone, AirPlay speakers, and CarPlay. Uses the system route picker.")
-                    .font(.system(size: 12))
+                    .font(.system(size: 13))
                     .foregroundStyle(Poolsuite.pal.inkMuted)
                 RoutePicker()
                     .frame(height: 44)
@@ -399,7 +399,7 @@ struct RemoteSheet: View {
             .padding(12)
             .overlay(Rectangle().stroke(Poolsuite.pal.ink, lineWidth: 2))
             Text("Tip: start playback first, then pick a device. Poolsuite will keep playing on the selected route.")
-                .font(.system(size: 11))
+                .font(.system(size: 12))
                 .foregroundStyle(Poolsuite.pal.inkMuted)
         }
     }

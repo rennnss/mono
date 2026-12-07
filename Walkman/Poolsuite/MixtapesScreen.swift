@@ -44,8 +44,14 @@ struct MixtapesScreen: View {
                         localTrackList
                     }
                     .padding(.top, 6)
-                    .padding(.bottom, 16)
+                    .padding(.bottom, 20)
+                    .contentColumn()
                 }
+                LinearGradient(colors: [Poolsuite.pal.background.opacity(0), Poolsuite.pal.background],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 18)
+                    .padding(.bottom, -18)
+                    .allowsHitTesting(false)
             }
         }
         .sheet(isPresented: $showSettings) { SettingsSheet() }
@@ -97,41 +103,41 @@ struct MixtapesScreen: View {
                         Image(uiImage: art)
                             .resizable()
                             .scaledToFill()
-                            .frame(width: 64, height: 64)
+                            .frame(width: 66, height: 66)
                             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.panelEdge, lineWidth: 2))
                     }
                     VStack(alignment: .leading, spacing: 3) {
                     Text(currentTitle)
-                        .font(Poolsuite.Fonts.pixel(13, bold: true))
+                        .font(Poolsuite.Fonts.pixel(14, bold: true))
                         .foregroundStyle(Poolsuite.pal.panelText)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text(currentArtist)
-                        .font(Poolsuite.Fonts.pixel(10))
-                        .foregroundStyle(Poolsuite.pal.panelText.opacity(0.75))
+                        .font(Poolsuite.Fonts.pixel(11))
+                        .foregroundStyle(Poolsuite.pal.panelText.opacity(0.78))
                         .lineLimit(1).minimumScaleFactor(0.7)
                     Rectangle().fill(Color(hex: "3A3A3A")).frame(height: 1).padding(.vertical, 2)
                     Text("TRACK \(currentIndex + 1) OF \(max(viewModel.allSongs.count, 1))")
-                        .font(Poolsuite.Fonts.pixel(9))
-                        .foregroundStyle(Poolsuite.pal.panelText.opacity(0.85))
+                        .font(Poolsuite.Fonts.pixel(10))
+                        .foregroundStyle(Poolsuite.pal.panelText.opacity(0.88))
                     Text(viewModel.currentTimeString)
-                        .font(Poolsuite.Fonts.pixel(9))
-                        .foregroundStyle(Poolsuite.pal.panelText.opacity(0.55))
+                        .font(Poolsuite.Fonts.pixel(10))
+                        .foregroundStyle(Poolsuite.pal.panelText.opacity(0.6))
                     }
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(width: 190, height: 92)
+            .frame(maxWidth: .infinity, minHeight: 96)
 
             // Right: description
             LCDPanel {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("SIDE A")
-                        .font(Poolsuite.Fonts.pixel(9, bold: true))
+                        .font(Poolsuite.Fonts.pixel(10, bold: true))
                         .foregroundStyle(Poolsuite.pal.accent)
                     Text(sideBlurb)
-                        .font(Poolsuite.Fonts.pixel(9))
+                        .font(Poolsuite.Fonts.pixel(10))
                         .foregroundStyle(Poolsuite.pal.panelText)
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
@@ -139,7 +145,7 @@ struct MixtapesScreen: View {
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(height: 92)
+            .frame(maxWidth: .infinity, minHeight: 96)
         }
         .padding(.horizontal, Poolsuite.Layout.margin)
     }
@@ -174,7 +180,7 @@ struct MixtapesScreen: View {
     private var libraryHeader: some View {
         HStack {
             Text("IMPORTED TRACKS (\(viewModel.allSongs.count))")
-                .font(Poolsuite.Fonts.pixel(11, bold: true))
+                .font(Poolsuite.Fonts.pixel(12, bold: true))
                 .foregroundStyle(Poolsuite.pal.ink)
             Spacer()
             Button {
@@ -185,7 +191,7 @@ struct MixtapesScreen: View {
                     PixelGlyph(kind: .share, size: 12, color: Poolsuite.pal.ink)
                         .rotationEffect(.degrees(180))
                     Text("IMPORT")
-                        .font(Poolsuite.Fonts.pixel(10, bold: true))
+                        .font(Poolsuite.Fonts.pixel(11, bold: true))
                 }
                 .foregroundStyle(Poolsuite.pal.ink)
                 .padding(.horizontal, 10)
@@ -218,10 +224,10 @@ struct MixtapesScreen: View {
         VStack(spacing: 8) {
             PixelGlyph(kind: .disc, size: 44, color: Poolsuite.pal.inkMuted)
             Text("NO TAPES YET")
-                .font(Poolsuite.Fonts.pixel(13, bold: true))
+                .font(Poolsuite.Fonts.pixel(14, bold: true))
                 .foregroundStyle(Poolsuite.pal.ink)
             Text("Import audio from Files and press play.")
-                .font(Poolsuite.Fonts.pixel(10))
+                .font(Poolsuite.Fonts.pixel(11))
                 .foregroundStyle(Poolsuite.pal.inkMuted)
         }
         .frame(maxWidth: .infinity)
@@ -239,7 +245,7 @@ struct MixtapesScreen: View {
                     Image(uiImage: art)
                         .resizable()
                         .scaledToFill()
-                        .frame(width: 46, height: 46)
+                        .frame(width: 48, height: 48)
                         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 1.5))
                 } else {
@@ -249,16 +255,16 @@ struct MixtapesScreen: View {
                             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                         PixelGlyph(kind: .disc, size: 20, color: Poolsuite.pal.inkMuted)
                     }
-                    .frame(width: 46, height: 46)
+                    .frame(width: 48, height: 48)
                     .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 1.5))
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(song.title)
-                        .font(Poolsuite.Fonts.pixel(11, bold: isCurrent))
+                        .font(Poolsuite.Fonts.pixel(12, bold: isCurrent))
                         .foregroundStyle(Poolsuite.pal.ink)
                         .lineLimit(1)
                     Text(song.artist)
-                        .font(Poolsuite.Fonts.pixel(8))
+                        .font(Poolsuite.Fonts.pixel(9))
                         .foregroundStyle(Poolsuite.pal.inkMuted)
                         .lineLimit(1)
                 }
