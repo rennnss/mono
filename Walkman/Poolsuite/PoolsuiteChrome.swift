@@ -1,0 +1,238 @@
+import SwiftUI
+
+// MARK: - Wordmark (condensed serif + teal script tail)
+struct PoolsuiteLogo: View {
+    var size: CGFloat = 20
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Text("POOLSUITE")
+                .font(.custom("Georgia-Bold", size: size).width(.condensed))
+                .tracking(1)
+                .foregroundStyle(Poolsuite.pal.ink)
+            Text("fm")
+                .font(Poolsuite.Fonts.script(size * 0.78))
+                .foregroundStyle(Poolsuite.pal.logoTeal)
+                .rotationEffect(.degrees(-8))
+                .offset(x: size * 0.28, y: size * 0.32)
+        }
+        .accessibilityLabel("Poolsuite FM")
+    }
+}
+
+// MARK: - Top bar (spec §4.1)
+struct PoolsuiteTopBar: View {
+    enum Center {
+        case logo
+        case title(String)
+    }
+    let center: Center
+    let onSettings: () -> Void
+    let onTheme: () -> Void
+    let onRemote: () -> Void
+    var showLed: Bool = false
+    var ledOn: Bool = false
+
+    var body: some View {
+        ZStack {
+            switch center {
+            case .logo:
+                HStack(spacing: 10) {
+                    PoolsuiteLogo(size: 19)
+                    if showLed {
+                        HStack(spacing: 4) {
+                            PixelGlyph(kind: .radio, size: 15, color: .white)
+                                .frame(width: 24, height: 24)
+                                .background(Poolsuite.pal.panel)
+                                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                            LedIndicator(on: ledOn)
+                        }
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Poolsuite.pal.panel)
+                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 2))
+                    }
+                }
+            case .title(let text):
+                Text(text)
+                    .font(Poolsuite.Fonts.display(21))
+                    .foregroundStyle(Poolsuite.pal.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            HStack(spacing: 6) {
+                iconButton(glyph: .gear, label: "Settings", action: onSettings)
+                iconButton(glyph: .brush, label: "Theme", action: onTheme)
+                Spacer()
+            }
+            HStack {
+                Spacer()
+                iconButton(glyph: .speaker, label: "Audio output", action: onRemote)
+            }
+        }
+        .frame(height: 52)
+        .padding(.horizontal, Poolsuite.Layout.margin)
+        .background(Poolsuite.pal.background)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Poolsuite.pal.ink).frame(height: 2)
+        }
+    }
+
+    private func iconButton(glyph: PixelGlyphKind, label: String, action: @escaping () -> Void) -> some View {
+        Button {
+            Poolsuite.interact()
+            action()
+        } label: {
+            PixelGlyph(kind: glyph, size: 20, color: Poolsuite.pal.ink)
+                .frame(width: 40, height: 40)
+                .background(Poolsuite.pal.background)
+                .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous)
+                    .stroke(Poolsuite.pal.ink, lineWidth: 2))
+                .overlay(alignment: .bottom) { Rectangle().fill(Poolsuite.pal.ink).frame(height: 2).padding(.horizontal, 4).offset(y: -1.5) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+// MARK: - Tab bar (spec §4.2, three folder tabs, shared baseline)
+enum PoolsuiteTab: Int, CaseIterable {
+    case player, mixtapes, newsroom
+
+    var title: String {
+        switch self {
+        case .player: return "PLAYER"
+        case .mixtapes: return "MIXTAPES"
+        case .newsroom: return "NEWSROOM"
+        }
+    }
+    var glyph: PixelGlyphKind {
+        switch self {
+        case .player: return .martini
+        case .mixtapes: return .disc
+        case .newsroom: return .envelope
+        }
+    }
+}
+
+struct PoolsuiteTabBar: View {
+    @Binding var selection: PoolsuiteTab
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(PoolsuiteTab.allCases, id: \.self) { tab in
+                let isActive = tab == selection
+                Button {
+                    Poolsuite.interact()
+                    withAnimation(.easeInOut(duration: 0.12)) { selection = tab }
+                } label: {
+                    VStack(spacing: 3) {
+                        PixelGlyph(kind: tab.glyph, size: 22,
+                                   color: isActive ? Poolsuite.pal.ink : Poolsuite.pal.ink.opacity(0.55))
+                            .frame(height: 24)
+                        Text(tab.title)
+                            .font(Poolsuite.Fonts.pixel(9, bold: isActive))
+                            .foregroundStyle(isActive ? Poolsuite.pal.ink : Poolsuite.pal.ink.opacity(0.55))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .padding(.vertical, 6)
+                    .background(isActive ? Poolsuite.pal.pressed : Color.clear)
+                    .overlay(alignment: .top) {
+                        Rectangle()
+                            .fill(isActive ? Poolsuite.pal.ink : Color.clear)
+                            .frame(height: 2)
+                    }
+                    .offset(y: isActive ? 2 : 0)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.title)
+                .accessibilityAddTraits(isActive ? [.isSelected] : [])
+            }
+        }
+        .background(
+            Poolsuite.pal.background
+                .overlay(Rectangle().fill(Poolsuite.pal.ink).frame(height: 2), alignment: .top)
+                .ignoresSafeArea(edges: .bottom)
+        )
+    }
+}
+
+// MARK: - Speaker grille with DYNAMIC STEREO text
+struct SpeakerGrille: View {
+    var width: CGFloat = 96
+    var body: some View {
+        ZStack {
+            Canvas { context, size in
+                let r = CGRect(x: size.width / 2 - 40, y: 0, width: 80, height: size.height)
+                let step: CGFloat = 6
+                var x = r.minX + 3
+                while x < r.maxX {
+                    var y: CGFloat = 8
+                    while y < size.height - 6 {
+                        let inHole = abs(x - size.width / 2) < 34 && abs(y - size.height / 2) < 8
+                        if !inHole {
+                            context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 3.4, height: 3.4)),
+                                         with: .color(Poolsuite.pal.ink))
+                        }
+                        y += step
+                    }
+                    x += step
+                }
+            }
+            Text("DYNAMIC\nSTEREO")
+                .font(Poolsuite.Fonts.pixel(8, bold: true))
+                .foregroundStyle(Poolsuite.pal.ink)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
+                .background(Poolsuite.pal.background)
+        }
+        .frame(width: width, height: 46)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Shared transport row (spec §6.5)
+struct TransportBar: View {
+    let isPlaying: Bool
+    let onPlay: () -> Void   // toggle play/pause
+    let onStop: () -> Void
+    let onPrev: () -> Void
+    let onNext: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            SegmentedPixelControl(
+                left: .play,
+                right: .stop,
+                active: { $0 == .play ? isPlaying : !isPlaying },
+                action: { cell in
+                    switch cell {
+                    case .play: onPlay()
+                    case .stop: onStop()
+                    default: break
+                    }
+                },
+                cellWidth: 64
+            )
+            Spacer(minLength: 4)
+            SpeakerGrille(width: 84)
+            Spacer(minLength: 4)
+            SegmentedPixelControl(
+                left: .prev,
+                right: .next,
+                active: { _ in false },
+                action: { cell in
+                    switch cell {
+                    case .prev: onPrev()
+                    case .next: onNext()
+                    default: break
+                    }
+                },
+                cellWidth: 64
+            )
+        }
+        .frame(height: 56)
+    }
+}
