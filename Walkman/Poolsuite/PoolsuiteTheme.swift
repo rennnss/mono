@@ -112,8 +112,10 @@ enum Poolsuite {
         static let border: CGFloat = 2
         static let radius: CGFloat = 4
         static let panelRadius: CGFloat = 6
-        static let margin: CGFloat = 12
+        static let margin: CGFloat = 16
         static let gap: CGFloat = 10
+        /// Cap for the centred content column on wide screens (iPad/landscape).
+        static let contentMaxWidth: CGFloat = 560
     }
 
     // MARK: Feedback (click + haptic)
@@ -334,4 +336,20 @@ struct PalmGlyph: View {
             }
         }
     }
+}
+
+// MARK: - Layout helpers
+
+/// Centers tab content in a column capped at `Layout.contentMaxWidth` so
+/// panels/buttons never stretch edge-to-edge on wide screens.
+struct ContentColumn: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: Poolsuite.Layout.contentMaxWidth, alignment: .center)
+            .frame(maxWidth: .infinity, alignment: .center)
+    }
+}
+
+extension View {
+    func contentColumn() -> some View { modifier(ContentColumn()) }
 }

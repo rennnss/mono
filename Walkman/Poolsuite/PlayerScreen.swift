@@ -46,8 +46,14 @@ struct PlayerScreen: View {
                     }
                     .padding(.horizontal, Poolsuite.Layout.margin)
                     .padding(.top, 10)
-                    .padding(.bottom, 16)
+                    .padding(.bottom, 20)
+                    .contentColumn()
                 }
+                LinearGradient(colors: [Poolsuite.pal.background.opacity(0), Poolsuite.pal.background],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 18)
+                    .padding(.bottom, -18)
+                    .allowsHitTesting(false)
             }
         }
         .sheet(isPresented: $showSettings) { SettingsSheet() }
@@ -105,7 +111,7 @@ struct PlayerScreen: View {
             HStack {
                 Rectangle().fill(Color(hex: "3A3A3A")).frame(height: 1)
                 Text("ELECTRONIC SHOCK PROTECTION")
-                    .font(Poolsuite.Fonts.pixel(6))
+                    .font(Poolsuite.Fonts.pixel(7))
                     .foregroundStyle(Color(hex: "9A9A9A"))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -140,7 +146,7 @@ struct PlayerScreen: View {
             } label: {
                 HStack {
                     Text("Channel: \(channel.label)")
-                        .font(Poolsuite.Fonts.pixel(12, bold: true))
+                        .font(Poolsuite.Fonts.pixel(13, bold: true))
                         .foregroundStyle(Poolsuite.pal.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -151,7 +157,7 @@ struct PlayerScreen: View {
                         .rotationEffect(.degrees(dropdownOpen ? 180 : 0))
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 11)
+                .padding(.vertical, 13)
                 .background(Poolsuite.pal.background)
                 .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 2))
@@ -170,7 +176,7 @@ struct PlayerScreen: View {
                         } label: {
                             HStack {
                                 Text(option.label)
-                                    .font(Poolsuite.Fonts.pixel(12, bold: option == channel))
+                                    .font(Poolsuite.Fonts.pixel(13, bold: option == channel))
                                     .foregroundStyle(Poolsuite.pal.ink)
                                 Spacer()
                                 if option == channel {
@@ -180,7 +186,7 @@ struct PlayerScreen: View {
                                 }
                             }
                             .padding(.horizontal, 12)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, 12)
                             .background(option == channel ? Poolsuite.pal.pressed : Poolsuite.pal.background)
                         }
                         .buttonStyle(.plain)
@@ -189,8 +195,9 @@ struct PlayerScreen: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 2))
-                .offset(y: 46)
+                .offset(y: 52)
                 .zIndex(10)
+                .shadow(color: .black.opacity(0.28), radius: 0, x: 0, y: 5)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
@@ -211,12 +218,12 @@ struct PlayerScreen: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(trackTitle)
-                    .font(Poolsuite.Fonts.pixel(17, bold: true))
+                    .font(Poolsuite.Fonts.pixel(18, bold: true))
                     .foregroundStyle(Poolsuite.pal.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                 Text(trackSubtitle)
-                    .font(Poolsuite.Fonts.pixel(11))
+                    .font(Poolsuite.Fonts.pixel(12))
                     .foregroundStyle(Poolsuite.pal.inkMuted)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -225,14 +232,14 @@ struct PlayerScreen: View {
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(Poolsuite.pal.ink)
                     Text(statusLine)
-                        .font(Poolsuite.Fonts.pixel(9))
+                        .font(Poolsuite.Fonts.pixel(10))
                         .foregroundStyle(Poolsuite.pal.inkMuted)
                         .lineLimit(1)
                 }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 87, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
             .background(Poolsuite.pal.background)
             .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 2))
@@ -243,7 +250,7 @@ struct PlayerScreen: View {
                     liked.toggle()
                 } label: {
                     PixelGlyph(kind: .heart, size: 20, color: Poolsuite.pal.ink)
-                        .frame(width: 66, height: 40)
+                        .frame(width: 68, height: 44)
                         .background(liked ? Poolsuite.pal.pressed : Poolsuite.pal.background)
                         .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 2))
@@ -254,7 +261,7 @@ struct PlayerScreen: View {
 
                 ShareLink(item: shareText) {
                     PixelGlyph(kind: .share, size: 20, color: Poolsuite.pal.ink)
-                        .frame(width: 66, height: 40)
+                        .frame(width: 68, height: 44)
                         .background(Poolsuite.pal.background)
                         .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 2))

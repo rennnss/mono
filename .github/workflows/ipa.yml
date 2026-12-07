@@ -2,7 +2,7 @@ name: ipa
 
 on:
   push:
-    branches: [poolsuite-ui]
+    branches: [poolsuite-ui, main]
   workflow_dispatch:
 
 permissions:

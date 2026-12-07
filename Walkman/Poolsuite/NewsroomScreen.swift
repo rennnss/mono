@@ -154,6 +154,7 @@ struct NewsroomScreen: View {
                         Color.clear.frame(height: 24)
                     }
                     .padding(.horizontal, Poolsuite.Layout.margin)
+                    .contentColumn()
                 }
                 LinearGradient(colors: [Poolsuite.pal.background.opacity(0), Poolsuite.pal.background],
                                startPoint: .top, endPoint: .bottom)
@@ -173,11 +174,11 @@ struct NewsroomScreen: View {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(article.date)
-                        .font(Poolsuite.Fonts.pixel(10))
+                        .font(Poolsuite.Fonts.pixel(11))
                         .foregroundStyle(Poolsuite.pal.inkMuted)
                         .tracking(1)
                     Text(article.headline)
-                        .font(Poolsuite.Fonts.display(19))
+                        .font(Poolsuite.Fonts.display(20))
                         .foregroundStyle(Poolsuite.pal.ink)
                         .multilineTextAlignment(.leading)
                         .lineLimit(3)
@@ -187,7 +188,7 @@ struct NewsroomScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 FilmThumb(kind: article.artwork, size: 80)
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, 13)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
