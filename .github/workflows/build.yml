@@ -20,6 +20,7 @@ jobs:
       - name: Build (no code signing)
         run: |
           set -o pipefail
+          set +e
           xcodebuild \
             -project Walkman.xcodeproj \
             -scheme Walkman \
@@ -28,4 +29,11 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            build | tee build.log
+            build 2>&1 | tee build.log
+          rc=${PIPESTATUS[0]}
+          if [ $rc -ne 0 ]; then
+            grep -E "error(:|:)" build.log | head -25 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit $rc
+          fi
