@@ -912,7 +912,7 @@ class LyricsService {
     }
     
     func saveLyrics(_ lyrics: String, title: String, artist: String) {
-        guard let fileURL = getLyricsFileURL(title: title, artist: artist) else { return nil }
+        guard let fileURL = getLyricsFileURL(title: title, artist: artist) else { return }
         do {
             try lyrics.write(to: fileURL, atomically: true, encoding: .utf8)
         } catch {
