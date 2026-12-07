@@ -15,10 +15,17 @@ jobs:
         run: bash scripts/fetch_fonts.sh
       - name: Select newest installed Xcode
         run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode*.app || { echo "::error::No Xcode installations found in /Applications"; exit 1; }
           NEWEST=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
           echo "Using $NEWEST"
           sudo xcode-select -s "$NEWEST"
           xcodebuild -version
+          MAJOR=$(xcodebuild -version | awk '/^Xcode/ {print $2}' | cut -d. -f1)
+          if [ "${MAJOR:-0}" -lt 26 ]; then
+            echo "::error::Xcode >= 26 is required (iOS 26 SDK, Icon Composer .icon assets). Selected $NEWEST reports $(xcodebuild -version | head -1)"
+            exit 1
+          fi
       - name: Build (no code signing)
         run: |
           set -o pipefail

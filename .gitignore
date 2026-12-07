@@ -1,0 +1,2 @@
+# Fonts are fetched by scripts/fetch_fonts.sh at CI time (see OFL.txt)
+Walkman/Fonts/*.ttf
