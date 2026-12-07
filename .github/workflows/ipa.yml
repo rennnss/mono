@@ -1,0 +1,75 @@
+name: ipa
+
+on:
+  push:
+    branches: [poolsuite-ui]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest installed Xcode
+        run: |
+          NEWEST=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Using $NEWEST"
+          sudo xcode-select -s "$NEWEST"
+          xcodebuild -version
+      - name: Archive (unsigned)
+        run: |
+          set -o pipefail
+          set +e
+          xcodebuild \
+            -project Walkman.xcodeproj \
+            -scheme Walkman \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Walkman.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive 2>&1 | tee archive.log
+          rc=${PIPESTATUS[0]}
+          if [ $rc -ne 0 ]; then
+            grep -E "error(:|:)" archive.log | head -25 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit $rc
+          fi
+      - name: Package .ipa
+        run: |
+          set -e
+          rm -rf Payload mono-unsigned.ipa
+          mkdir -p Payload
+          cp -R build/Walkman.xcarchive/Products/Applications/Walkman.app Payload/
+          zip -qry mono-unsigned.ipa Payload
+          ls -lh mono-unsigned.ipa
+      - name: Upload as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mono-unsigned-ipa
+          path: mono-unsigned.ipa
+          retention-days: 14
+      - name: Publish to rolling GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG=nightly-ipa
+          # Delete existing rolling release + tag if present, then recreate.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release delete "$TAG" --yes --cleanup-tag
+          fi
+          gh release create "$TAG" mono-unsigned.ipa \
+            --title "Unsigned IPA (rolling)" \
+            --notes "Unsigned Release build of Walkman/mono built from commit ${{ github.sha }}. Sideload with a resigning tool (e.g. AltStore/Sideloadly) or your own signing step. Built by CI; no code signing identity included."
+          echo "Release: $(gh release view $TAG --json url -q .url)"
