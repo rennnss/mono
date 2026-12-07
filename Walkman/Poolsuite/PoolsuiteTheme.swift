@@ -100,7 +100,7 @@ enum Poolsuite {
         }
         /// Pixel-serif display face for screen titles.
         static func display(_ size: CGFloat) -> Font {
-            .custom("UnifrakturMaguntia-Regular", size: size)
+            .custom("UnifrakturMaguntia", size: size)
         }
         /// Script face for the "fm" wordmark tail (iOS system font).
         static func script(_ size: CGFloat) -> Font {
