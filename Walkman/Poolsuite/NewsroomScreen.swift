@@ -129,6 +129,7 @@ struct FilmThumb: View {
     }
 }
 
+
 struct NewsroomScreen: View {
     @State private var showSettings = false
     @State private var showTheme = false
