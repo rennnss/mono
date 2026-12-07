@@ -1,176 +1,148 @@
 import SwiftUI
+import AudioToolbox
 
-/// Design language inspired by late-90s poolside radio culture:
-/// cream paper, ink-black borders, hard offset shadows, flat saturated fills.
-/// All colors are original and defined here; nothing is lifted from any app.
+// MARK: - Palette (design tokens, section 3 of the spec)
+
+enum PoolsuiteSkin: String, CaseIterable {
+    case cream, mint, night
+
+    var title: String {
+        switch self {
+        case .cream: return "CREAM"
+        case .mint:  return "MINT"
+        case .night: return "NIGHT"
+        }
+    }
+}
+
+struct PoolsuitePalette {
+    let background: Color      // page background
+    let dots: Color            // halftone dot colour on background
+    let ink: Color             // borders + foreground
+    let inkMuted: Color        // inactive labels, captions
+    let panel: Color           // TV panel / LCD fill (dark)
+    let panelEdge: Color       // panel inner border
+    let panelText: Color       // text on dark panels
+    let accent: Color          // teal — active play fill, vinyl label
+    let accentDeep: Color      // darker teal for bevels
+    let pressed: Color         // pressed button/tab fill
+    let film: Color            // film-edge orange
+    let logoTeal: Color        // script "fm" teal
+    let hairline: Color
+
+    static let led = Color(hex: "7CFF00")
+    static let ledDim = Color(hex: "3A4A33")
+}
+
+enum Skins {
+    static let cream = PoolsuitePalette(
+        background: Color(hex: "F7E9E4"),
+        dots: Color(hex: "E9D9D3"),
+        ink: .black,
+        inkMuted: Color(hex: "8A7F7B"),
+        panel: Color(hex: "0B0B0B"),
+        panelEdge: Color(hex: "2E2E2E"),
+        panelText: .white,
+        accent: Color(hex: "A9E3E6"),
+        accentDeep: Color(hex: "7FC9CE"),
+        pressed: Color(hex: "E8DEDA"),
+        film: Color(hex: "E8A33D"),
+        logoTeal: Color(hex: "46B8B0"),
+        hairline: Color.black.opacity(0.15)
+    )
+    static let mint = PoolsuitePalette(
+        background: Color(hex: "E2EEE6"),
+        dots: Color(hex: "D0E0D5"),
+        ink: Color(hex: "101D15"),
+        inkMuted: Color(hex: "6E7F74"),
+        panel: Color(hex: "0B1410"),
+        panelEdge: Color(hex: "274033"),
+        panelText: Color(hex: "E8F5EC"),
+        accent: Color(hex: "A9E3E6"),
+        accentDeep: Color(hex: "7FC9CE"),
+        pressed: Color(hex: "CFE2D6"),
+        film: Color(hex: "E8A33D"),
+        logoTeal: Color(hex: "2E9E96"),
+        hairline: Color(hex: "101D15").opacity(0.16)
+    )
+    static let night = PoolsuitePalette(
+        background: Color(hex: "161513"),
+        dots: Color(hex: "211F1C"),
+        ink: Color(hex: "EDE6DA"),
+        inkMuted: Color(hex: "8E867B"),
+        panel: Color(hex: "050505"),
+        panelEdge: Color(hex: "3A3733"),
+        panelText: Color(hex: "EDE6DA"),
+        accent: Color(hex: "A9E3E6"),
+        accentDeep: Color(hex: "7FC9CE"),
+        pressed: Color(hex: "2A2724"),
+        film: Color(hex: "E8A33D"),
+        logoTeal: Color(hex: "46B8B0"),
+        hairline: Color(hex: "EDE6DA").opacity(0.16)
+    )
+}
+
+/// Active skin. Root view sets `Poolsuite.skin` and re-ids its content.
 enum Poolsuite {
-    enum Color {
-        static let paper = SwiftUI.Color(hex: "F9F0E9")     // warm cream background
-        static let cream = SwiftUI.Color(hex: "FAF4C6")     // pale sun yellow
-        static let mint = SwiftUI.Color(hex: "BDEAE3")      // poolside mint
-        static let mintDeep = SwiftUI.Color(hex: "A0E0D7")
-        static let salmon = SwiftUI.Color(hex: "F7D5D5")    // washed coral
-        static let salmonDeep = SwiftUI.Color(hex: "F3C5C5")
-        static let sky = SwiftUI.Color(hex: "AFE5DD")
-        static let ink = SwiftUI.Color(hex: "26292B")       // near-black ink
-        static let inkSoft = SwiftUI.Color(hex: "3A3E41")
-        static let onAir = SwiftUI.Color(hex: "E4572E")     // hot coral-red for ON AIR
-        static let okGreen = SwiftUI.Color(hex: "3E7C4F")
+    static var skin: PoolsuiteSkin = .cream
+    static var pal: PoolsuitePalette {
+        switch skin {
+        case .cream: return Skins.cream
+        case .mint:  return Skins.mint
+        case .night: return Skins.night
+        }
     }
 
     enum Fonts {
-        /// Heavy condensed-ish display face used for wordmarks. Uses a system
-        /// design heavy weight; drop a bundled retro font in later if licensed.
+        /// Pixel UI face (Silkscreen, OFL).
+        static func pixel(_ size: CGFloat, bold: Bool = false) -> Font {
+            .custom(bold ? "Silkscreen-Bold" : "Silkscreen-Regular", size: size)
+        }
+        /// Pixel-serif display face for screen titles.
         static func display(_ size: CGFloat) -> Font {
-            .system(size: size, weight: .heavy, design: .default)
+            .custom("UnifrakturMaguntia-Regular", size: size)
         }
-        static func mono(_ size: CGFloat, weight: Font.Weight = .bold) -> Font {
-            .system(size: size, weight: weight, design: .monospaced)
-        }
-        static func body(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-            .system(size: size, weight: weight, design: .rounded)
+        /// Script face for the "fm" wordmark tail (iOS system font).
+        static func script(_ size: CGFloat) -> Font {
+            .custom("Snell Roundhand", size: size)
         }
     }
 
     enum Layout {
-        static let borderWidth: CGFloat = 2.5
-        static let corner: CGFloat = 14
-        static let hardShadow: CGSize = CGSize(width: 4, height: 4)
+        static let border: CGFloat = 2
+        static let radius: CGFloat = 4
+        static let panelRadius: CGFloat = 6
+        static let margin: CGFloat = 12
+        static let gap: CGFloat = 10
     }
+
+    // MARK: Feedback (click + haptic)
+    static func click() {
+        guard UserDefaults.standard.bool(forKey: "poolsuite.sfx", default: true) else { return }
+        AudioServicesPlaySystemSound(1104) // short tap/tock
+    }
+    static func haptic() {
+        guard UserDefaults.standard.bool(forKey: "poolsuite.haptics", default: true) else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+    static func interact() { click(); haptic() }
 }
 
-// MARK: - Shared building blocks
+// MARK: - Backgrounds & overlays
 
-/// Hard-shadowed, ink-bordered panel — the core Poolsuite container.
-struct PoolsuiteCard<Content: View>: View {
-    var fill: SwiftUI.Color = .white
-    var corner: CGFloat = Poolsuite.Layout.corner
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        content()
-            .background(fill)
-            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .stroke(Poolsuite.Color.ink, lineWidth: Poolsuite.Layout.borderWidth)
-            )
-            .shadow(color: Poolsuite.Color.ink, radius: 0, x: Poolsuite.Layout.hardShadow.width, y: Poolsuite.Layout.hardShadow.height)
-    }
-}
-
-/// Chunky retro push button with hard shadow and press-in behavior.
-struct PoolsuiteButtonStyle: ButtonStyle {
-    var fill: SwiftUI.Color = .white
-    var pressedFill: SwiftUI.Color = Poolsuite.Color.cream
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Poolsuite.Fonts.mono(14))
-            .foregroundStyle(Poolsuite.Color.ink)
-            .padding(.vertical, 12)
-            .padding(.horizontal, 18)
-            .background(configuration.isPressed ? pressedFill : fill)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(Poolsuite.Color.ink, lineWidth: Poolsuite.Layout.borderWidth)
-            )
-            .offset(x: configuration.isPressed ? 3 : 0, y: configuration.isPressed ? 3 : 0)
-            .shadow(color: Poolsuite.Color.ink, radius: 0,
-                    x: configuration.isPressed ? 1 : 4,
-                    y: configuration.isPressed ? 1 : 4)
-            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
-    }
-}
-
-/// Small red "ON AIR" pill with a pulsing dot.
-struct OnAirBadge: View {
-    var live: Bool
-    @State private var pulse = false
-
-    var body: some View {
-        HStack(spacing: 7) {
-            Circle()
-                .fill(live ? Poolsuite.Color.onAir : Poolsuite.Color.ink.opacity(0.35))
-                .frame(width: 9, height: 9)
-                .scaleEffect(pulse && live ? 1.35 : 1)
-                .opacity(pulse && live ? 0.75 : 1)
-                .animation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: pulse)
-            Text(live ? "ON AIR" : "OFF AIR")
-                .font(Poolsuite.Fonts.mono(11))
-                .tracking(1.5)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(live ? Poolsuite.Color.cream : SwiftUI.Color.white)
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(Poolsuite.Color.ink, lineWidth: 2))
-        .foregroundStyle(Poolsuite.Color.ink)
-        .onAppear { pulse = true }
-    }
-}
-
-/// Horizontally scrolling marquee for long now-playing strings.
-struct MarqueeText: View {
-    let text: String
-    var font: Font = Poolsuite.Fonts.mono(13)
-    var color: SwiftUI.Color = Poolsuite.Color.ink
-
-    @State private var textWidth: CGFloat = 0
-
-    var body: some View {
-        GeometryReader { geo in
-            let span = textWidth + 48
-            let needsScroll = textWidth > geo.size.width
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: !needsScroll)) { timeline in
-                let t = timeline.date.timeIntervalSinceReferenceDate
-                let cycle = max(Double(span) / 60.0, 4) // ~60 pt/s scroll speed
-                let progress = CGFloat((t.truncatingRemainder(dividingBy: cycle)) / cycle)
-                HStack(spacing: 48) {
-                    Text(text).font(font).foregroundStyle(color).fixedSize()
-                    if needsScroll {
-                        Text(text).font(font).foregroundStyle(color).fixedSize()
-                    }
-                }
-                .offset(x: needsScroll ? -progress * span : 0)
-            }
-            .clipped()
-            .background(
-                Text(text)
-                    .font(font)
-                    .fixedSize()
-                    .hidden()
-                    .background(GeometryReader { t in
-                        Color.clear.preference(key: MarqueeWidthKey.self, value: t.size.width)
-                    })
-            )
-            .onPreferenceChange(MarqueeWidthKey.self) { textWidth = $0 }
-        }
-        .frame(height: 20)
-    }
-}
-
-private struct MarqueeWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
-
-/// Dotted paper backdrop — subtle halftone dots over the cream base.
+/// Page background with the low-contrast halftone dot grid.
 struct PaperBackground: View {
     var body: some View {
         ZStack {
-            Poolsuite.Color.paper.ignoresSafeArea()
+            Poolsuite.pal.background.ignoresSafeArea()
             Canvas { context, size in
-                let spacing: CGFloat = 22
-                var x: CGFloat = spacing / 2
+                let spacing: CGFloat = 16
+                var x = spacing / 2
                 while x < size.width {
-                    var y: CGFloat = spacing / 2
+                    var y = spacing / 2
                     while y < size.height {
-                        let rect = CGRect(x: x - 1.1, y: y - 1.1, width: 2.2, height: 2.2)
-                        context.fill(Path(ellipseIn: rect), with: .color(Poolsuite.Color.ink.opacity(0.07)))
+                        let r = CGRect(x: x - 0.9, y: y - 0.9, width: 1.8, height: 1.8)
+                        context.fill(Path(ellipseIn: r), with: .color(Poolsuite.pal.dots))
                         y += spacing
                     }
                     x += spacing
@@ -181,18 +153,165 @@ struct PaperBackground: View {
     }
 }
 
-/// Tiny palm-frond glyph drawn with paths (original artwork).
+/// 2x2 ordered-dither overlay for dark panels, ~8–10% white.
+struct DitherOverlay: View {
+    var opacity: Double = 0.09
+    var body: some View {
+        Canvas { context, size in
+            let cell: CGFloat = 2
+            var row = 0
+            var y: CGFloat = 0
+            while y < size.height {
+                var col = 0
+                var x: CGFloat = 0
+                while x < size.width {
+                    if (row + col) % 2 == 0 {
+                        context.fill(Path(CGRect(x: x, y: y, width: cell, height: cell)),
+                                     with: .color(.white.opacity(opacity)))
+                    }
+                    col += 1
+                    x += cell
+                }
+                row += 1
+                y += cell
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Hairline divider (ink @ 15–16%).
+struct Hairline: View {
+    var body: some View {
+        Rectangle().fill(Poolsuite.pal.hairline).frame(height: 1)
+    }
+}
+
+// MARK: - Buttons
+
+/// Beveled pixel button: 2pt border, 4pt radius, 2pt bottom bevel; pressed sinks 2pt.
+struct PixelButtonStyle: ButtonStyle {
+    var fill: Color? = nil          // nil = page background
+    var pressedFill: Color? = nil
+
+    func makeBody(configuration: Configuration) -> some View {
+        let bg = configuration.isPressed ? (pressedFill ?? Poolsuite.pal.pressed) : (fill ?? Poolsuite.pal.background)
+        configuration.label
+            .font(Poolsuite.Fonts.pixel(13, bold: true))
+            .foregroundStyle(Poolsuite.pal.ink)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 14)
+            .background(bg)
+            .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous)
+                    .stroke(Poolsuite.pal.ink, lineWidth: Poolsuite.Layout.border)
+            )
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(Poolsuite.pal.ink)
+                    .frame(height: 2)
+                    .padding(.horizontal, 3)
+                    .offset(y: -1.5)
+            }
+            .offset(y: configuration.isPressed ? 2 : 0)
+            .animation(.easeOut(duration: 0.06), value: configuration.isPressed)
+    }
+}
+
+/// Segmented transport cell pair, spec §6.
+struct SegmentedPixelControl: View {
+    enum Cell { case play, stop, prev, next }
+    let left: Cell
+    let right: Cell
+    var active: (Cell) -> Bool
+    var action: (Cell) -> Void
+    var cellWidth: CGFloat = 72
+
+    var body: some View {
+        HStack(spacing: 0) {
+            cellView(left)
+            Rectangle().fill(Poolsuite.pal.ink).frame(width: Poolsuite.Layout.border)
+            cellView(right)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous)
+                .stroke(Poolsuite.pal.ink, lineWidth: Poolsuite.Layout.border)
+        )
+    }
+
+    @ViewBuilder
+    private func cellView(_ cell: Cell) -> some View {
+        let isActive = active(cell)
+        Button {
+            Poolsuite.interact()
+            action(cell)
+        } label: {
+            PixelGlyph(kind: cell == .play ? .play : cell == .stop ? .stop : cell == .prev ? .prev : .next,
+                       size: 20,
+                       color: .black)
+                .frame(width: cellWidth, height: 52)
+                .background(isActive ? Poolsuite.pal.accent : Poolsuite.pal.background)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibility(for: cell))
+    }
+
+    private func accessibility(for cell: Cell) -> String {
+        switch cell {
+        case .play: return "Play"
+        case .stop: return "Stop"
+        case .prev: return "Previous track"
+        case .next: return "Next track"
+        }
+    }
+}
+
+/// Dark LCD panel with dither overlay.
+struct LCDPanel<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous)
+                .fill(Poolsuite.pal.panel)
+            RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous)
+                .stroke(Poolsuite.pal.panelEdge, lineWidth: 2)
+            DitherOverlay(opacity: 0.10)
+                .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
+            content()
+        }
+    }
+}
+
+/// Glowing green LED, or dim when off.
+struct LedIndicator: View {
+    var on: Bool
+    var body: some View {
+        ZStack {
+            if on {
+                Circle().fill(PoolsuitePalette.led.opacity(0.55)).frame(width: 18, height: 18).blur(radius: 5)
+            }
+            Circle()
+                .fill(on ? PoolsuitePalette.led : PoolsuitePalette.ledDim)
+                .frame(width: 9, height: 9)
+                .overlay(Circle().stroke(Color.black.opacity(0.6), lineWidth: 1))
+        }
+        .frame(width: 18, height: 18)
+        .accessibilityLabel(on ? "On air" : "Off air")
+    }
+}
+
+/// Palm-frond glyph (original artwork).
 struct PalmGlyph: View {
-    var color: SwiftUI.Color = Poolsuite.Color.ink
+    var color: SwiftUI.Color = Poolsuite.pal.ink
     var body: some View {
         Canvas { context, size in
             let w = size.width, h = size.height
-            // trunk
             var trunk = Path()
             trunk.move(to: CGPoint(x: w * 0.46, y: h))
             trunk.addQuadCurve(to: CGPoint(x: w * 0.54, y: h * 0.42), control: CGPoint(x: w * 0.42, y: h * 0.72))
             context.stroke(trunk, with: .color(color), style: StrokeStyle(lineWidth: w * 0.075, lineCap: .round))
-            // fronds
             let fronds: [(CGPoint, CGPoint, CGPoint)] = [
                 (CGPoint(x: w * 0.5, y: h * 0.4), CGPoint(x: w * 0.18, y: h * 0.34), CGPoint(x: w * 0.06, y: h * 0.2)),
                 (CGPoint(x: w * 0.5, y: h * 0.4), CGPoint(x: w * 0.34, y: h * 0.22), CGPoint(x: w * 0.3, y: h * 0.06)),
@@ -206,7 +325,6 @@ struct PalmGlyph: View {
                 frond.addQuadCurve(to: end, control: ctrl)
                 context.stroke(frond, with: .color(color), style: StrokeStyle(lineWidth: w * 0.07, lineCap: .round))
             }
-            // coconut dots
             for dx in [-0.09, 0.02, 0.12] {
                 let rect = CGRect(x: w * (0.5 + dx) - w * 0.035, y: h * 0.42, width: w * 0.07, height: w * 0.07)
                 context.fill(Path(ellipseIn: rect), with: .color(color))
