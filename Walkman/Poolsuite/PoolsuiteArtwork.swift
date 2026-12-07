@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Dithered 80s poolside-sunset scene for the TV panel (spec §6.2).
 /// Original vector artwork — sun with scanline cuts, sea, palm silhouettes,
@@ -164,11 +165,12 @@ struct WaveformStrip: View {
     }
 }
 
-/// Rotating vinyl with teal label (spec §7.2).
+/// Rotating vinyl with teal or album-art label (spec §7.2).
 struct VinylHero: View {
     var isPlaying: Bool
     var diameter: CGFloat
     var labelText: String
+    var artwork: UIImage? = nil
 
     @State private var rotation: Double = 0
 
@@ -195,19 +197,25 @@ struct VinylHero: View {
                         }
                     }
                 )
-            Circle()
-                .fill(
-                    RadialGradient(colors: [Color(hex: "BDEAE3"), Color(hex: "46B8B0")], center: .center, startRadius: 2, endRadius: diameter * 0.155)
-                )
-                .frame(width: diameter * 0.31, height: diameter * 0.31)
-                .overlay(Circle().stroke(Color.white.opacity(0.9), lineWidth: 3))
-                .overlay(Circle().stroke(Color.black.opacity(0.25), lineWidth: 1).padding(6))
-                .overlay(
-                    Text(labelText)
-                        .font(Poolsuite.Fonts.script(diameter * 0.065))
-                        .foregroundStyle(Color.white.opacity(0.95))
-                        .rotationEffect(.degrees(-12))
-                )
+            Group {
+                if let artwork {
+                    Image(uiImage: artwork)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    ZStack {
+                        RadialGradient(colors: [Color(hex: "BDEAE3"), Color(hex: "46B8B0")], center: .center, startRadius: 2, endRadius: diameter * 0.155)
+                        Text(labelText)
+                            .font(Poolsuite.Fonts.script(diameter * 0.065))
+                            .foregroundStyle(Color.white.opacity(0.95))
+                            .rotationEffect(.degrees(-12))
+                    }
+                }
+            }
+            .frame(width: diameter * 0.31, height: diameter * 0.31)
+            .clipShape(Circle())
+            .overlay(Circle().stroke(Color.white.opacity(0.9), lineWidth: 3))
+            .overlay(Circle().stroke(Color.black.opacity(0.25), lineWidth: 1).padding(6))
             Circle().fill(Color(hex: "141414")).frame(width: diameter * 0.07, height: diameter * 0.07)
                 .overlay(Circle().stroke(Color(hex: "555555"), lineWidth: 1.2))
         }

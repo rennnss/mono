@@ -100,7 +100,7 @@ enum Poolsuite {
         }
         /// Pixel-serif display face for screen titles.
         static func display(_ size: CGFloat) -> Font {
-            .custom("UnifrakturMaguntia-Regular", size: size)
+            .custom("UnifrakturMaguntia", size: size)
         }
         /// Script face for the "fm" wordmark tail (iOS system font).
         static func script(_ size: CGFloat) -> Font {
@@ -117,12 +117,15 @@ enum Poolsuite {
     }
 
     // MARK: Feedback (click + haptic)
+    private static func flag(_ key: String, defaultValue: Bool = true) -> Bool {
+        UserDefaults.standard.object(forKey: key) == nil ? defaultValue : UserDefaults.standard.bool(forKey: key)
+    }
     static func click() {
-        guard UserDefaults.standard.bool(forKey: "poolsuite.sfx", default: true) else { return }
+        guard flag("poolsuite.sfx") else { return }
         AudioServicesPlaySystemSound(1104) // short tap/tock
     }
     static func haptic() {
-        guard UserDefaults.standard.bool(forKey: "poolsuite.haptics", default: true) else { return }
+        guard flag("poolsuite.haptics") else { return }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
     static func interact() { click(); haptic() }
