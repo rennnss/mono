@@ -109,7 +109,7 @@ class AudioManager: NSObject, ObservableObject, AVAudioPlayerDelegate {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nowPlayingInfo
     }
     
-    func playFile(at url: URL) {
+    func playFile(at url: URL, hint: MusicItem? = nil) {
         // Robustness check
         guard FileManager.default.fileExists(atPath: url.path) else {
             print("Error: File does not exist at path: \(url.path)")
@@ -136,7 +136,7 @@ class AudioManager: NSObject, ObservableObject, AVAudioPlayerDelegate {
             duration = audioPlayer?.duration ?? 0
             currentTrackName = url.lastPathComponent
             
-            extractMetadata(from: url)
+            extractMetadata(from: url, hint: hint)
             startTimer()
             updateNowPlayingInfo()
             
@@ -208,7 +208,7 @@ class AudioManager: NSObject, ObservableObject, AVAudioPlayerDelegate {
         timer = nil
     }
     
-    private func extractMetadata(from url: URL) {
+    private func extractMetadata(from url: URL, hint: MusicItem?) {
         Task {
             let asset = AVURLAsset(url: url)
             
@@ -240,9 +240,11 @@ class AudioManager: NSObject, ObservableObject, AVAudioPlayerDelegate {
             }
             
             await MainActor.run {
-                self.albumArt = newArt
-                self.currentTrackName = newTitle
-                self.currentArtistName = newArtist
+                // Embedded values win; fall back to the item passed in (online/enriched metadata)
+                let hintedArt = hint?.artwork
+                self.albumArt = newArt ?? hintedArt
+                self.currentTrackName = (newTitle == url.lastPathComponent && hint != nil) ? hint!.title : newTitle
+                self.currentArtistName = (newArtist == "Unknown Artist" && hint != nil) ? hint!.artist : newArtist
                 self.updateNowPlayingInfo()
             }
         }
