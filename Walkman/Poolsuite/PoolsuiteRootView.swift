@@ -7,7 +7,7 @@ struct PoolsuiteRootView: View {
     @State private var tab: PoolsuiteTab = .player
     @State private var showSplash = true
     @AppStorage("poolsuite.skin") private var skinRaw = PoolsuiteSkin.cream.rawValue
-    @Environment(\ .accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Poolsuite.skin = PoolsuiteSkin(rawValue: skinRaw) ?? .cream
