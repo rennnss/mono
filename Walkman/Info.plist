@@ -9,5 +9,11 @@
 		<string>processing</string>
 		<string>external-accessory</string>
 	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Silkscreen-Regular.ttf</string>
+		<string>Silkscreen-Bold.ttf</string>
+		<string>UnifrakturMaguntia-Regular.ttf</string>
+	</array>
 </dict>
 </plist>
