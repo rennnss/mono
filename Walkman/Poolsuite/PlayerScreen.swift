@@ -201,6 +201,14 @@ struct PlayerScreen: View {
 
     private var trackInfoRow: some View {
         HStack(alignment: .top, spacing: 7) {
+            if let art = currentArtwork {
+                Image(uiImage: art)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 64, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 2))
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text(trackTitle)
                     .font(Poolsuite.Fonts.pixel(17, bold: true))
@@ -261,6 +269,11 @@ struct PlayerScreen: View {
 
     private var isLive: Bool { channel == .live }
     private var isPlaying: Bool { isLive ? radio.isPlaying : viewModel.isPlaying }
+
+    private var currentArtwork: UIImage? {
+        guard !isLive else { return nil }
+        return viewModel.allSongs.first(where: { $0.title == viewModel.currentTrack })?.artwork
+    }
 
     private var trackTitle: String {
         if isLive {
