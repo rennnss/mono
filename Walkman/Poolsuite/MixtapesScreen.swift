@@ -19,7 +19,7 @@ private let sampleMixtapes: [Mixtape] = [
 ]
 
 /// A retro cassette rendered with shapes.
-struct CassetteView: View {
+struct MixtapeCassetteView: View {
     var spine: Color
     var label: Color
     var body: some View {
@@ -113,7 +113,7 @@ struct MixtapesScreen: View {
             withAnimation(.snappy) { selected = (selected == tape ? nil : tape) }
         } label: {
             VStack(alignment: .leading, spacing: 8) {
-                CassetteView(spine: tape.spine, label: tape.label)
+                MixtapeCassetteView(spine: tape.spine, label: tape.label)
                 Text("No. \(tape.tapeNumber)")
                     .font(Poolsuite.Fonts.mono(9))
                     .tracking(2)
