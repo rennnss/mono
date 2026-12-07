@@ -4,7 +4,7 @@ import SwiftUI
 struct WalkmanApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            PoolsuiteRootView()
         }
     }
 }
