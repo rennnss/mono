@@ -66,7 +66,8 @@ struct MixtapesScreen: View {
             ZStack {
                 VinylHero(isPlaying: viewModel.isPlaying,
                           diameter: d,
-                          labelText: artworks[selectedArtwork].name)
+                          labelText: artworks[selectedArtwork].name,
+                          artwork: currentArtwork)
                     .gesture(
                         DragGesture(minimumDistance: 30)
                             .onEnded { value in
@@ -91,7 +92,16 @@ struct MixtapesScreen: View {
         HStack(spacing: 10) {
             // Left: title / artist / position
             LCDPanel {
-                VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 10) {
+                    if let art = currentArtwork {
+                        Image(uiImage: art)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 64, height: 64)
+                            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.panelEdge, lineWidth: 2))
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
                     Text(currentTitle)
                         .font(Poolsuite.Fonts.pixel(13, bold: true))
                         .foregroundStyle(Poolsuite.pal.panelText)
@@ -107,11 +117,12 @@ struct MixtapesScreen: View {
                     Text(viewModel.currentTimeString)
                         .font(Poolsuite.Fonts.pixel(9))
                         .foregroundStyle(Poolsuite.pal.panelText.opacity(0.55))
+                    }
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(width: 168, height: 92)
+            .frame(width: 190, height: 92)
 
             // Right: description
             LCDPanel {
@@ -138,6 +149,10 @@ struct MixtapesScreen: View {
             return "NO TAPES YET. IMPORT SOME WAX FROM FILES."
         }
         return "Imported from your library. Tap any groove to play it."
+    }
+
+    private var currentArtwork: UIImage? {
+        viewModel.allSongs.first(where: { $0.title == viewModel.currentTrack })?.artwork
     }
 
     private var currentTitle: String {
@@ -220,14 +235,31 @@ struct MixtapesScreen: View {
             viewModel.playTrack(song)
         } label: {
             HStack(spacing: 10) {
-                Text(String(format: "%02d", index + 1))
-                    .font(Poolsuite.Fonts.pixel(11))
-                    .foregroundStyle(Poolsuite.pal.inkMuted)
-                    .frame(width: 24, alignment: .leading)
+                if let art = song.artwork {
+                    Image(uiImage: art)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 46, height: 46)
+                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 1.5))
+                } else {
+                    ZStack {
+                        Rectangle()
+                            .fill(Poolsuite.pal.pressed)
+                            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        PixelGlyph(kind: .disc, size: 20, color: Poolsuite.pal.inkMuted)
+                    }
+                    .frame(width: 46, height: 46)
+                    .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 1.5))
+                }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(song.title.replacingOccurrences(of: ".mp3", with: "").replacingOccurrences(of: ".m4a", with: ""))
+                    Text(song.title)
                         .font(Poolsuite.Fonts.pixel(11, bold: isCurrent))
                         .foregroundStyle(Poolsuite.pal.ink)
+                        .lineLimit(1)
+                    Text(song.artist)
+                        .font(Poolsuite.Fonts.pixel(8))
+                        .foregroundStyle(Poolsuite.pal.inkMuted)
                         .lineLimit(1)
                 }
                 Spacer()
