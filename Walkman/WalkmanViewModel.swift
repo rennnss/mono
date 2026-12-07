@@ -8,16 +8,20 @@ struct MusicItem: Identifiable, Hashable, Codable, @unchecked Sendable {
     let id: UUID
     let url: URL
     let title: String
+    var artist: String
+    var album: String
     var artwork: UIImage?
     
     enum CodingKeys: String, CodingKey {
-        case id, url, title
+        case id, url, title, artist, album
     }
     
-    init(url: URL, title: String, artwork: UIImage? = nil) {
+    init(url: URL, title: String, artist: String = "Unknown Artist", album: String = "", artwork: UIImage? = nil) {
         self.id = UUID()
         self.url = url
         self.title = title
+        self.artist = artist
+        self.album = album
         self.artwork = artwork
     }
     
@@ -26,7 +30,9 @@ struct MusicItem: Identifiable, Hashable, Codable, @unchecked Sendable {
         id = try container.decode(UUID.self, forKey: .id)
         url = try container.decode(URL.self, forKey: .url)
         title = try container.decode(String.self, forKey: .title)
-        artwork = nil // Artwork not persisted, reloaded from URL
+        artist = (try? container.decode(String.self, forKey: .artist)) ?? "Unknown Artist"
+        album = (try? container.decode(String.self, forKey: .album)) ?? ""
+        artwork = nil // Artwork not persisted, reloaded from URL or online
     }
     
     func encode(to encoder: Encoder) throws {
@@ -34,6 +40,8 @@ struct MusicItem: Identifiable, Hashable, Codable, @unchecked Sendable {
         try container.encode(id, forKey: .id)
         try container.encode(url, forKey: .url)
         try container.encode(title, forKey: .title)
+        try container.encode(artist, forKey: .artist)
+        try container.encode(album, forKey: .album)
     }
     
     func hash(into hasher: inout Hasher) {
@@ -46,14 +54,16 @@ struct MusicItem: Identifiable, Hashable, Codable, @unchecked Sendable {
     
     // Helper to create a copy with a new ID
     func duplicateWithNewID() -> MusicItem {
-        return MusicItem(id: UUID(), url: self.url, title: self.title, artwork: self.artwork)
+        return MusicItem(id: UUID(), url: self.url, title: self.title, artist: self.artist, album: self.album, artwork: self.artwork)
     }
     
     // Internal init for duplication/hydration
-    init(id: UUID, url: URL, title: String, artwork: UIImage?) {
+    init(id: UUID, url: URL, title: String, artist: String = "Unknown Artist", album: String = "", artwork: UIImage?) {
         self.id = id
         self.url = url
         self.title = title
+        self.artist = artist
+        self.album = album
         self.artwork = artwork
     }
 }
@@ -478,30 +488,33 @@ class WalkmanViewModel: ObservableObject {
             // Parallel Processing using TaskGroup
             
             // Parallel Processing using TaskGroup
-            // Return tuple (URL, String, UIImage?) to avoid MainActor isolation issues with MusicItem.init
-            let results = await withTaskGroup(of: (URL, String, UIImage?).self) { group -> [(URL, String, UIImage?)] in
+            // Return tuple (URL, MusicItem) to avoid MainActor isolation issues with MusicItem.init
+            let results = await withTaskGroup(of: (URL, MusicItem).self) { group -> [(URL, MusicItem)] in
                 for fileURL in audioFiles {
                     group.addTask {
-                        let asset = AVURLAsset(url: fileURL)
-                        var art: UIImage? = nil
-                        
-                        if let metadata = try? await asset.load(.commonMetadata) {
-                            for item in metadata {
-                                if item.commonKey == .commonKeyArtwork {
-                                    if let data = try? await item.load(.dataValue),
-                                       let image = UIImage(data: data) {
-                                        // Downsample image for library performance
-                                        art = image.preparingThumbnail(of: CGSize(width: 100, height: 100))
-                                    }
-                                }
-                            }
-                        }
-                        
-                        return (fileURL, fileURL.lastPathComponent, art)
+                        let embedded = await MetadataFetcher.shared.embeddedMetadata(for: fileURL)
+                        let titleSeed = embedded.title ?? fileURL.lastPathComponent
+                        let enriched = await MetadataFetcher.shared.enrich(
+                            fileURL: fileURL,
+                            embeddedTitle: embedded.title,
+                            embeddedArtist: embedded.artist,
+                            embeddedAlbum: embedded.album
+                        )
+                        // Prefer embedded artwork; fall back to the online-fetched one
+                        let artwork: UIImage? = embedded.artwork ?? enriched.artwork
+                        let finalTitle = embedded.title ?? enriched.title
+                        let artist = embedded.artist ?? enriched.artist
+                        let album = embedded.album ?? enriched.album
+                        let item = MusicItem(url: fileURL,
+                                             title: finalTitle,
+                                             artist: artist,
+                                             album: album,
+                                             artwork: artwork)
+                        return (fileURL, item)
                     }
                 }
                 
-                var collected: [(URL, String, UIImage?)] = []
+                var collected: [(URL, MusicItem)] = []
                 for await item in group {
                     collected.append(item)
                 }
@@ -510,14 +523,13 @@ class WalkmanViewModel: ObservableObject {
             
             // Sort results by clean title
             let sortedResults = results.sorted { item1, item2 in
-                let title1 = self.cleanTitle(item1.1)
-                let title2 = self.cleanTitle(item2.1)
+                let title1 = self.cleanTitle(item1.1.title)
+                let title2 = self.cleanTitle(item2.1.title)
                 return title1.localizedCaseInsensitiveCompare(title2) == .orderedAscending
             }
             
             await MainActor.run {
-                // Create MusicItems on MainActor
-                self.allSongs = sortedResults.map { MusicItem(url: $0.0, title: $0.1, artwork: $0.2) }
+                self.allSongs = sortedResults.map { $0.1 }
                 self.hydratePlaylists()
                 
                 self.hydratePlaylists()
@@ -541,8 +553,8 @@ class WalkmanViewModel: ObservableObject {
             for item in playlists[i].items {
                 // Match by URL instead of ID to ensure artwork persists across launches
                 if let match = allSongs.first(where: { $0.url == item.url }) {
-                    // Create a copy with the *original playlist item ID* but the *fresh data* (artwork/title)
-                    let hydratedItem = MusicItem(id: item.id, url: match.url, title: match.title, artwork: match.artwork)
+                    // Create a copy with the *original playlist item ID* but the *fresh data* (artwork/title/artist)
+                    let hydratedItem = MusicItem(id: item.id, url: match.url, title: match.title, artist: match.artist, album: match.album, artwork: match.artwork)
                     hydratedItems.append(hydratedItem)
                 } else {
                     hydratedItems.append(item)
@@ -577,7 +589,7 @@ class WalkmanViewModel: ObservableObject {
     }
     
     func playTrack(_ item: MusicItem, populateQueue: Bool = true) {
-        audioManager.playFile(at: item.url)
+        audioManager.playFile(at: item.url, hint: item)
         
         // Only populate queue if requested (default behavior for manual clicks)
         // When playing from queue (playNext), we pass false to avoid overwriting the queue
@@ -600,6 +612,8 @@ class WalkmanViewModel: ObservableObject {
     func playTrack(at url: URL) {
         // Helper for legacy calls or direct URL usage
         if let item = playlist.first(where: { $0.url == url }) {
+            playTrack(item)
+        } else if let item = allSongs.first(where: { $0.url == url }) {
             playTrack(item)
         } else {
             audioManager.playFile(at: url)
@@ -898,7 +912,7 @@ class LyricsService {
     }
     
     func saveLyrics(_ lyrics: String, title: String, artist: String) {
-        guard let fileURL = getLyricsFileURL(title: title, artist: artist) else { return }
+        guard let fileURL = getLyricsFileURL(title: title, artist: artist) else { return nil }
         do {
             try lyrics.write(to: fileURL, atomically: true, encoding: .utf8)
         } catch {
