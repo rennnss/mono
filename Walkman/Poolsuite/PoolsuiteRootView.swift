@@ -37,7 +37,7 @@ struct PoolsuiteRootView: View {
                     .zIndex(100)
             }
         }
-        .preferredColorScheme(.light)
+        .preferredColorScheme(skinRaw == "night" ? .dark : .light)
         .onAppear {
             let delay = reduceMotion ? 0.15 : 1.6
             withAnimation(.easeInOut(duration: 0.35).delay(delay)) {

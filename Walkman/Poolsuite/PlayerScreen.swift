@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Player screen (spec §6): top bar + TV panel + channel dropdown +
-/// track box + segmented transport. LIVE stream or local library.
+/// vinyl artwork scrubber + track box + seek bar + segmented transport.
+/// LIVE stream or local library.
 struct PlayerScreen: View {
     @EnvironmentObject var viewModel: WalkmanViewModel
     @ObservedObject private var radio = RadioService.shared
@@ -11,12 +12,19 @@ struct PlayerScreen: View {
         case library = "Local Library"
         var label: String { rawValue }
     }
+    @AppStorage("poolsuite.defaultChannel") private var defaultChannel: String = "live"
     @State private var channel: Channel = .live
     @State private var dropdownOpen = false
     @State private var liked = false
     @State private var showSettings = false
     @State private var showTheme = false
     @State private var showRemote = false
+
+    // Vinyl scrub state
+    @State private var lastScrubAngle: Double? = nil
+    @State private var scrubAccum: Double = 0
+    @State private var appliedScrubTicks: Int = 0
+    @State private var scrubbing = false
 
     var body: some View {
         ZStack {
@@ -31,10 +39,18 @@ struct PlayerScreen: View {
                     ledOn: isPlaying
                 )
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 10) {
+                    VStack(spacing: 12) {
                         tvPanel
                         channelDropdown
+                        vinylSection
                         trackInfoRow
+                        PoolsuiteSeekBar(
+                            progress: isLive ? 1 : viewModel.progress,
+                            elapsed: isLive ? "LIVE" : viewModel.currentTimeString,
+                            remaining: isLive ? "ON AIR" : viewModel.remainingTimeString,
+                            isLive: isLive,
+                            onSeek: { frac in viewModel.seek(to: frac) }
+                        )
                         TransportBar(
                             isPlaying: isPlaying,
                             onPlay: { togglePlayback() },
@@ -59,6 +75,12 @@ struct PlayerScreen: View {
         .sheet(isPresented: $showSettings) { SettingsSheet() }
         .sheet(isPresented: $showTheme) { ThemeSheet() }
         .sheet(isPresented: $showRemote) { RemoteSheet() }
+        .onAppear {
+            channel = defaultChannel == "library" ? .library : .live
+        }
+        .onChange(of: defaultChannel) { _, newValue in
+            channel = newValue == "library" ? .library : .live
+        }
         .onDisappear {
             // Keep audio route tidy when leaving the player tab.
             if channel == .live { radio.stop() }
@@ -156,7 +178,7 @@ struct PlayerScreen: View {
                         .frame(width: 14, height: 9)
                         .rotationEffect(.degrees(dropdownOpen ? 180 : 0))
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 13)
                 .background(Poolsuite.pal.background)
                 .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
@@ -202,6 +224,78 @@ struct PlayerScreen: View {
             }
         }
         .zIndex(10)
+    }
+
+    // MARK: Vinyl (full-disc artwork, drag to scrub)
+
+    private var vinylSection: some View {
+        GeometryReader { geo in
+            let d = min(geo.size.width * 0.74, 225)
+            ZStack(alignment: .topTrailing) {
+                VinylHero(isPlaying: isPlaying, diameter: d, labelText: vinylLabel, artwork: currentArtwork)
+                    .frame(width: d, height: d)
+                    .contentShape(Circle())
+                    .gesture(vinylDragGesture(side: d))
+                    .frame(maxWidth: .infinity, minHeight: d * 1.06)
+                if scrubbing {
+                    Text(scrubLabel)
+                        .font(Poolsuite.Fonts.pixel(10, bold: true))
+                        .foregroundStyle(Poolsuite.pal.panelText)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Poolsuite.pal.panel)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(Poolsuite.pal.panelEdge, lineWidth: 1))
+                        .padding(.trailing, 8)
+                }
+            }
+        }
+        .frame(height: 245)
+        .overlay(alignment: .bottom) {
+            if channel == .library {
+                Text("DRAG THE VINYL TO SCRUB")
+                    .font(Poolsuite.Fonts.pixel(8))
+                    .foregroundStyle(Poolsuite.pal.inkMuted)
+                    .tracking(1)
+            }
+        }
+    }
+
+    private var scrubLabel: String {
+        let seconds = appliedScrubTicks * 2
+        return seconds >= 0 ? "+\(seconds)s" : "\(seconds)s"
+    }
+
+    private func vinylDragGesture(side: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .local)
+            .onChanged { value in
+                guard channel == .library, audioDuration > 0 else { return }
+                let center = CGPoint(x: side / 2, y: side / 2)
+                let angle = atan2(value.location.y - center.y, value.location.x - center.x) * 180 / .pi
+                if let last = lastScrubAngle {
+                    var delta = angle - last
+                    if delta > 180 { delta -= 360 } else if delta < -180 { delta += 360 }
+                    scrubAccum += delta
+                    let ticks = Int(scrubAccum / 24) // ~24° of vinyl = 2s of audio
+                    if ticks != appliedScrubTicks {
+                        viewModel.seekBy(Double(ticks - appliedScrubTicks) * 2.0)
+                        appliedScrubTicks = ticks
+                        scrubbing = true
+                    }
+                }
+                lastScrubAngle = angle
+            }
+            .onEnded { _ in
+                lastScrubAngle = nil
+                scrubAccum = 0
+                appliedScrubTicks = 0
+                scrubbing = false
+            }
+    }
+
+    private var audioDuration: Double {
+        // AVAudioPlayer duration via the view model is not exposed; fall back to progress math.
+        viewModel.durationSeconds
     }
 
     // MARK: Track box + heart/share (spec §6, item 4)
@@ -279,6 +373,7 @@ struct PlayerScreen: View {
 
     private var currentArtwork: UIImage? {
         guard !isLive else { return nil }
+        if let a = viewModel.currentArtwork { return a }
         return viewModel.allSongs.first(where: { $0.title == viewModel.currentTrack })?.artwork
     }
 
@@ -305,6 +400,12 @@ struct PlayerScreen: View {
             return radio.isBuffering ? "BUFFERING…" : (radio.isPlaying ? "ON AIR" : "OFF AIR")
         }
         return viewModel.currentTimeString
+    }
+
+    private var vinylLabel: String {
+        if isLive { return "POOLSUITE" }
+        let t = viewModel.currentTrack
+        return (t == "No Tape" || t.isEmpty) ? "MONO" : "SIDE A"
     }
 
     private var shareText: String {

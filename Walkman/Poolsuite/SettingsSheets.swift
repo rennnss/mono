@@ -87,6 +87,8 @@ private func sheetLabel(_ text: String) -> some View {
 struct SettingsSheet: View {
     @AppStorage("poolsuite.sfx") private var sfxOn = true
     @AppStorage("poolsuite.haptics") private var hapticsOn = true
+    @AppStorage("poolsuite.defaultChannel") private var defaultChannel: String = "live"
+    @AppStorage("poolsuite.shuffle") private var shuffleOn: Bool = false
     @State private var name: String = "RENNS"
     @State private var titleIndex: Int = 0
     @State private var execClub = true
@@ -116,6 +118,39 @@ struct SettingsSheet: View {
                 }
                 .buttonStyle(PixelButtonStyle())
             }
+
+            sheetLabel("PLAYBACK")
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("DEFAULT CHANNEL")
+                        .font(Poolsuite.Fonts.pixel(11, bold: true))
+                        .foregroundStyle(Poolsuite.pal.ink)
+                    HStack(spacing: 8) {
+                        channelButton("POOLSUITE FM", value: "live")
+                        channelButton("LOCAL LIBRARY", value: "library")
+                    }
+                    Text("Which channel the player opens on launch. You can switch any time from the channel dropdown.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Poolsuite.pal.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(12)
+                Hairline()
+                Toggle(isOn: $shuffleOn) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("SHUFFLE LOCAL TRACKS")
+                            .font(Poolsuite.Fonts.pixel(12, bold: true))
+                            .foregroundStyle(Poolsuite.pal.ink)
+                        Text("Random order for your local library. The live radio is unaffected.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Poolsuite.pal.inkMuted)
+                    }
+                }
+                .toggleStyle(PixelToggleStyle())
+                .padding(12)
+            }
+            .background(Poolsuite.pal.background)
+            .overlay(Rectangle().stroke(Poolsuite.pal.ink, lineWidth: 2))
 
             sheetLabel("SOUND & HAPTICS")
             VStack(spacing: 0) {
@@ -159,6 +194,31 @@ struct SettingsSheet: View {
             .padding(12)
             .overlay(Rectangle().stroke(Poolsuite.pal.ink, lineWidth: 2))
         }
+    }
+
+    private func channelButton(_ title: String, value: String) -> some View {
+        let selected = defaultChannel == value
+        return Button {
+            Poolsuite.interact()
+            defaultChannel = value
+        } label: {
+            HStack(spacing: 6) {
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .heavy))
+                }
+                Text(title)
+            }
+            .font(Poolsuite.Fonts.pixel(10, bold: true))
+            .foregroundStyle(Poolsuite.pal.ink)
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .background(selected ? Poolsuite.pal.accent : Poolsuite.pal.background)
+            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .stroke(Poolsuite.pal.ink, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
     private var appVersion: String {

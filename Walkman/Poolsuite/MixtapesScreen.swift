@@ -1,20 +1,12 @@
 import SwiftUI
 
-/// Mixtapes screen (spec §7): full-bleed vinyl hero, waveform strip,
-/// two LCD panels, shared transport bar — and the local library below.
+/// Mixtapes screen: local library only — import audio files/folders,
+/// pick what to play. Playback UI lives on the Player tab.
 struct MixtapesScreen: View {
     @EnvironmentObject var viewModel: WalkmanViewModel
     @State private var showSettings = false
     @State private var showTheme = false
     @State private var showRemote = false
-    @State private var selectedArtwork = 0   // cycles the vinyl tint
-
-    private let artworks: [(spine: Color, label: Color, name: String)] = [
-        (Color(hex: "F3C5C5"), Color(hex: "FAF4C6"), "poolsuite"),
-        (Color(hex: "26292B"), Color(hex: "E4572E"), "nite heat"),
-        (Color(hex: "BDEAE3"), Color(hex: "FAF4C6"), "indie summer"),
-        (Color(hex: "A0E0D7"), Color(hex: "F7D5D5"), "palm court")
-    ]
 
     var body: some View {
         ZStack {
@@ -27,23 +19,13 @@ struct MixtapesScreen: View {
                     onRemote: { showRemote = true }
                 )
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 10) {
-                        vinylHero
-                        WaveformStrip(progress: viewModel.progress, seed: selectedArtwork * 13 + 7)
-                            .padding(.horizontal, Poolsuite.Layout.margin)
-                        lcdPanels
-                        TransportBar(
-                            isPlaying: viewModel.isPlaying,
-                            onPlay: { viewModel.togglePlayPause() },
-                            onStop: { AudioManager.shared.stop() },
-                            onPrev: { viewModel.playPrevious() },
-                            onNext: { viewModel.playNext() }
-                        )
-                        .padding(.horizontal, Poolsuite.Layout.margin)
+                    VStack(alignment: .leading, spacing: 12) {
                         libraryHeader
-                        localTrackList
+                        importHint
+                        trackList
                     }
-                    .padding(.top, 6)
+                    .padding(.horizontal, Poolsuite.Layout.margin)
+                    .padding(.top, 10)
                     .padding(.bottom, 20)
                     .contentColumn()
                 }
@@ -58,127 +40,16 @@ struct MixtapesScreen: View {
         .sheet(isPresented: $showTheme) { ThemeSheet() }
         .sheet(isPresented: $showRemote) { RemoteSheet() }
         .sheet(isPresented: $viewModel.showDocumentPicker) {
-            DocumentPicker(isPresented: $viewModel.showDocumentPicker) { url in
-                viewModel.loadFile(url: url)
+            DocumentPicker(isPresented: $viewModel.showDocumentPicker) { urls in
+                viewModel.importURLs(urls)
             }
         }
     }
 
-    // MARK: Vinyl hero (spec §7.2)
-
-    private var vinylHero: some View {
-        GeometryReader { geo in
-            let d = min(geo.size.width * 0.86, 330)
-            ZStack {
-                VinylHero(isPlaying: viewModel.isPlaying,
-                          diameter: d,
-                          labelText: artworks[selectedArtwork].name,
-                          artwork: currentArtwork)
-                    .gesture(
-                        DragGesture(minimumDistance: 30)
-                            .onEnded { value in
-                                if value.translation.width < -30 {
-                                    Poolsuite.interact()
-                                    withAnimation(.snappy) { selectedArtwork = (selectedArtwork + 1) % artworks.count }
-                                } else if value.translation.width > 30 {
-                                    Poolsuite.interact()
-                                    withAnimation(.snappy) { selectedArtwork = (selectedArtwork - 1 + artworks.count) % artworks.count }
-                                }
-                            }
-                    )
-            }
-            .frame(maxWidth: .infinity, minHeight: d * 0.94)
-        }
-        .frame(height: 310)
-    }
-
-    // MARK: LCD panels (spec §7.4)
-
-    private var lcdPanels: some View {
-        HStack(spacing: 10) {
-            // Left: title / artist / position
-            LCDPanel {
-                HStack(spacing: 10) {
-                    if let art = currentArtwork {
-                        Image(uiImage: art)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 66, height: 66)
-                            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.panelEdge, lineWidth: 2))
-                    }
-                    VStack(alignment: .leading, spacing: 3) {
-                    Text(currentTitle)
-                        .font(Poolsuite.Fonts.pixel(14, bold: true))
-                        .foregroundStyle(Poolsuite.pal.panelText)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                    Text(currentArtist)
-                        .font(Poolsuite.Fonts.pixel(11))
-                        .foregroundStyle(Poolsuite.pal.panelText.opacity(0.78))
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                    Rectangle().fill(Color(hex: "3A3A3A")).frame(height: 1).padding(.vertical, 2)
-                    Text("TRACK \(currentIndex + 1) OF \(max(viewModel.allSongs.count, 1))")
-                        .font(Poolsuite.Fonts.pixel(10))
-                        .foregroundStyle(Poolsuite.pal.panelText.opacity(0.88))
-                    Text(viewModel.currentTimeString)
-                        .font(Poolsuite.Fonts.pixel(10))
-                        .foregroundStyle(Poolsuite.pal.panelText.opacity(0.6))
-                    }
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .frame(maxWidth: .infinity, minHeight: 96)
-
-            // Right: description
-            LCDPanel {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("SIDE A")
-                        .font(Poolsuite.Fonts.pixel(10, bold: true))
-                        .foregroundStyle(Poolsuite.pal.accent)
-                    Text(sideBlurb)
-                        .font(Poolsuite.Fonts.pixel(10))
-                        .foregroundStyle(Poolsuite.pal.panelText)
-                        .lineLimit(3)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .frame(maxWidth: .infinity, minHeight: 96)
-        }
-        .padding(.horizontal, Poolsuite.Layout.margin)
-    }
-
-    private var sideBlurb: String {
-        if viewModel.allSongs.isEmpty {
-            return "NO TAPES YET. IMPORT SOME WAX FROM FILES."
-        }
-        return "Imported from your library. Tap any groove to play it."
-    }
-
-    private var currentArtwork: UIImage? {
-        viewModel.allSongs.first(where: { $0.title == viewModel.currentTrack })?.artwork
-    }
-
-    private var currentTitle: String {
-        let t = viewModel.currentTrack
-        return (t == "No Tape" || t.isEmpty) ? "NO TAPE" : t.uppercased()
-    }
-
-    private var currentArtist: String {
-        let a = viewModel.currentArtist
-        return (a == "Unknown Artist" || a.isEmpty) ? "LOCAL FILE" : a.uppercased()
-    }
-
-    private var currentIndex: Int {
-        viewModel.allSongs.firstIndex(where: { $0.title == viewModel.currentTrack }) ?? 0
-    }
-
-    // MARK: Local library list
+    // MARK: Header row (title + import button)
 
     private var libraryHeader: some View {
-        HStack {
+        HStack(spacing: 10) {
             Text("IMPORTED TRACKS (\(viewModel.allSongs.count))")
                 .font(Poolsuite.Fonts.pixel(12, bold: true))
                 .foregroundStyle(Poolsuite.pal.ink)
@@ -188,25 +59,37 @@ struct MixtapesScreen: View {
                 viewModel.showDocumentPicker = true
             } label: {
                 HStack(spacing: 6) {
-                    PixelGlyph(kind: .share, size: 12, color: Poolsuite.pal.ink)
-                        .rotationEffect(.degrees(180))
+                    Image(systemName: "square.and.arrow.down")
+                        .font(.system(size: 12, weight: .bold))
                     Text("IMPORT")
                         .font(Poolsuite.Fonts.pixel(11, bold: true))
                 }
                 .foregroundStyle(Poolsuite.pal.ink)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(Poolsuite.pal.background)
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 2))
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(Poolsuite.pal.ink).frame(height: 2).padding(.horizontal, 4).offset(y: -1.5)
+                }
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Import audio files")
         }
-        .padding(.horizontal, Poolsuite.Layout.margin)
         .padding(.top, 4)
     }
 
+    private var importHint: some View {
+        Text("Files are copied into the app and kept between launches. Swipe or tap − to remove one.")
+            .font(.system(size: 11))
+            .foregroundStyle(Poolsuite.pal.inkMuted)
+    }
+
+    // MARK: Track list
+
     @ViewBuilder
-    private var localTrackList: some View {
+    private var trackList: some View {
         if viewModel.allSongs.isEmpty {
             emptyState
         } else {
@@ -216,76 +99,103 @@ struct MixtapesScreen: View {
                     if index < viewModel.allSongs.count - 1 { Hairline() }
                 }
             }
-            .padding(.horizontal, Poolsuite.Layout.margin)
+            .background(Poolsuite.pal.background)
+            .overlay(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 2))
+            .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
         }
     }
 
     private var emptyState: some View {
-        VStack(spacing: 8) {
-            PixelGlyph(kind: .disc, size: 44, color: Poolsuite.pal.inkMuted)
+        VStack(spacing: 10) {
+            PixelGlyph(kind: .disc, size: 52, color: Poolsuite.pal.inkMuted)
             Text("NO TAPES YET")
                 .font(Poolsuite.Fonts.pixel(14, bold: true))
                 .foregroundStyle(Poolsuite.pal.ink)
-            Text("Import audio from Files and press play.")
-                .font(Poolsuite.Fonts.pixel(11))
+            Text("Tap IMPORT and pick audio files or a folder.\nThey'll stay here — no need to re-import next time.")
+                .font(.system(size: 12))
+                .multilineTextAlignment(.center)
                 .foregroundStyle(Poolsuite.pal.inkMuted)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 22)
+        .padding(.vertical, 34)
+        .overlay(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous)
+            .stroke(Poolsuite.pal.hairline, style: StrokeStyle(lineWidth: 2, dash: [6, 4])))
     }
 
     private func trackRow(index: Int, song: MusicItem) -> some View {
         let isCurrent = song.title == viewModel.currentTrack
-        return Button {
-            Poolsuite.interact()
-            viewModel.playTrack(song)
-        } label: {
-            HStack(spacing: 10) {
-                if let art = song.artwork {
-                    Image(uiImage: art)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 48, height: 48)
-                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 1.5))
-                } else {
-                    ZStack {
-                        Rectangle()
-                            .fill(Poolsuite.pal.pressed)
-                            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                        PixelGlyph(kind: .disc, size: 20, color: Poolsuite.pal.inkMuted)
+        return HStack(spacing: 10) {
+            Button {
+                Poolsuite.interact()
+                viewModel.playTrack(song)
+            } label: {
+                HStack(spacing: 10) {
+                    artwork(for: song, size: 48)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(song.title)
+                            .font(Poolsuite.Fonts.pixel(12, bold: isCurrent))
+                            .foregroundStyle(Poolsuite.pal.ink)
+                            .lineLimit(1)
+                        Text(song.artist)
+                            .font(Poolsuite.Fonts.pixel(9))
+                            .foregroundStyle(Poolsuite.pal.inkMuted)
+                            .lineLimit(1)
                     }
-                    .frame(width: 48, height: 48)
-                    .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 1.5))
+                    Spacer(minLength: 4)
+                    if isCurrent && viewModel.isPlaying {
+                        EqualizerBars()
+                    } else {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Poolsuite.pal.inkMuted)
+                    }
                 }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(song.title)
-                        .font(Poolsuite.Fonts.pixel(12, bold: isCurrent))
-                        .foregroundStyle(Poolsuite.pal.ink)
-                        .lineLimit(1)
-                    Text(song.artist)
-                        .font(Poolsuite.Fonts.pixel(9))
-                        .foregroundStyle(Poolsuite.pal.inkMuted)
-                        .lineLimit(1)
-                }
-                Spacer()
-                if isCurrent && viewModel.isPlaying {
-                    EqualizerBars()
-                } else {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Poolsuite.pal.inkMuted)
-                }
+                .contentShape(Rectangle())
             }
-            .padding(.vertical, 9)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityLabel("Play \(song.title)")
+
+            Button {
+                Poolsuite.interact()
+                viewModel.deleteImportedTrack(song)
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Poolsuite.pal.inkMuted)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Remove \(song.title) from library")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Play \(song.title)")
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(isCurrent ? Poolsuite.pal.pressed : Color.clear)
+    }
+
+    @ViewBuilder
+    private func artwork(for song: MusicItem, size: CGFloat) -> some View {
+        if let art = song.artwork {
+            Image(uiImage: art)
+                .resizable()
+                .scaledToFill()
+                .frame(width: size, height: size)
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 1.5))
+        } else {
+            ZStack {
+                Rectangle()
+                    .fill(Poolsuite.pal.pressed)
+                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                PixelGlyph(kind: .disc, size: 20, color: Poolsuite.pal.inkMuted)
+            }
+            .frame(width: size, height: size)
+            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 1.5))
+        }
     }
 }
 
-/// Tiny 3-bar animated equalizer for the playing row.
+/// Tiny 4-bar animated equalizer for the playing row.
 struct EqualizerBars: View {
     @State private var phase: Double = 0
     var body: some View {
