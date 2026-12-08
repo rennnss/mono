@@ -36,8 +36,8 @@ struct PoolsuitePalette {
 
 enum Skins {
     static let cream = PoolsuitePalette(
-        background: Color(hex: "F7E9E4"),
-        dots: Color(hex: "E9D9D3"),
+        background: Color(hex: "F5E9E2"),
+        dots: Color(hex: "E7D8CF"),
         ink: .black,
         inkMuted: Color(hex: "8A7F7B"),
         panel: Color(hex: "0B0B0B"),
@@ -98,9 +98,9 @@ enum Poolsuite {
         static func pixel(_ size: CGFloat, bold: Bool = false) -> Font {
             .custom(bold ? "Silkscreen-Bold" : "Silkscreen-Regular", size: size)
         }
-        /// Pixel-serif display face for screen titles.
+        /// Display face for screen titles — pixel face to match the reference design.
         static func display(_ size: CGFloat) -> Font {
-            .custom("UnifrakturMaguntia", size: size)
+            .custom("Silkscreen-Bold", size: size)
         }
         /// Script face for the "fm" wordmark tail (iOS system font).
         static func script(_ size: CGFloat) -> Font {
@@ -112,7 +112,7 @@ enum Poolsuite {
         static let border: CGFloat = 2
         static let radius: CGFloat = 4
         static let panelRadius: CGFloat = 6
-        static let margin: CGFloat = 20
+        static let margin: CGFloat = 12
         static let gap: CGFloat = 10
         /// Cap for the centred content column on wide screens (iPad/landscape).
         static let contentMaxWidth: CGFloat = 560

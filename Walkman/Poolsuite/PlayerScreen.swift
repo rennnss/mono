@@ -120,7 +120,7 @@ struct PlayerScreen: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.panelEdge, lineWidth: 2))
-            .frame(height: 185)
+            .frame(height: 265)
             .padding(.horizontal, 10)
 
             // footer strip
