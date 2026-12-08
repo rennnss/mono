@@ -196,7 +196,32 @@ struct SpeakerGrille: View {
     }
 }
 
-// MARK: - Shared transport row (spec §6.5)
+// MARK: - Transport buttons + row (reference style)
+
+/// Big rounded transport buttons: teal play, cream stop/skip.
+private struct TransportButton: View {
+    let kind: PixelGlyphKind
+    var fill: Color
+    var action: () -> Void
+    var accessibility: String
+
+    var body: some View {
+        Button(action: {
+            Poolsuite.interact()
+            action()
+        }) {
+            PixelGlyph(kind: kind, size: 21, color: Color(hex: "141414"))
+                .frame(width: 62, height: 52)
+                .background(fill)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Color(hex: "141414"), lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibility)
+    }
+}
+
+/// Layout: [teal play/pause] [cream stop]   DYNAMIC STEREO grille   [prev] [next]
 struct TransportBar: View {
     let isPlaying: Bool
     let onPlay: () -> Void   // toggle play/pause
@@ -204,40 +229,21 @@ struct TransportBar: View {
     let onPrev: () -> Void
     let onNext: () -> Void
 
+    private let cream = Color(hex: "F5F0E6")
+    private let teal = Color(hex: "6FCBD0")
+
     var body: some View {
-        HStack(spacing: 8) {
-            SegmentedPixelControl(
-                left: .play,
-                right: .stop,
-                active: { $0 == .play ? isPlaying : !isPlaying },
-                action: { cell in
-                    switch cell {
-                    case .play: onPlay()
-                    case .stop: onStop()
-                    default: break
-                    }
-                },
-                cellWidth: 60
-            )
+        HStack(spacing: 10) {
+            TransportButton(kind: isPlaying ? .stop : .play, fill: teal, action: onPlay,
+                            accessibility: isPlaying ? "Pause" : "Play")
+            TransportButton(kind: .stop, fill: cream, action: onStop, accessibility: "Stop")
             SpeakerGrille()
-            SegmentedPixelControl(
-                left: .prev,
-                right: .next,
-                active: { _ in false },
-                action: { cell in
-                    switch cell {
-                    case .prev: onPrev()
-                    case .next: onNext()
-                    default: break
-                    }
-                },
-                cellWidth: 60
-            )
+            TransportButton(kind: .prev, fill: cream, action: onPrev, accessibility: "Previous track")
+            TransportButton(kind: .next, fill: cream, action: onNext, accessibility: "Next track")
         }
         .frame(height: 56)
     }
 }
-
 
 // MARK: - Seek bar (progress on the bar itself)
 

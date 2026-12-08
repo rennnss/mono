@@ -224,55 +224,6 @@ struct PixelButtonStyle: ButtonStyle {
     }
 }
 
-/// Segmented transport cell pair, spec §6.
-struct SegmentedPixelControl: View {
-    enum Cell { case play, stop, prev, next }
-    let left: Cell
-    let right: Cell
-    var active: (Cell) -> Bool
-    var action: (Cell) -> Void
-    var cellWidth: CGFloat = 72
-
-    var body: some View {
-        HStack(spacing: 0) {
-            cellView(left)
-            Rectangle().fill(Poolsuite.pal.ink).frame(width: Poolsuite.Layout.border)
-            cellView(right)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous)
-                .stroke(Poolsuite.pal.ink, lineWidth: Poolsuite.Layout.border)
-        )
-    }
-
-    @ViewBuilder
-    private func cellView(_ cell: Cell) -> some View {
-        let isActive = active(cell)
-        Button {
-            Poolsuite.interact()
-            action(cell)
-        } label: {
-            PixelGlyph(kind: cell == .play ? .play : cell == .stop ? .stop : cell == .prev ? .prev : .next,
-                       size: 20,
-                       color: .black)
-                .frame(width: cellWidth, height: 52)
-                .background(isActive ? Poolsuite.pal.accent : Poolsuite.pal.background)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(accessibility(for: cell))
-    }
-
-    private func accessibility(for cell: Cell) -> String {
-        switch cell {
-        case .play: return "Play"
-        case .stop: return "Stop"
-        case .prev: return "Previous track"
-        case .next: return "Next track"
-        }
-    }
-}
-
 /// Dark LCD panel with dither overlay.
 struct LCDPanel<Content: View>: View {
     @ViewBuilder var content: () -> Content

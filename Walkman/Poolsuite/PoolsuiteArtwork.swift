@@ -127,6 +127,44 @@ struct PoolTVLogo: View {
     }
 }
 
+
+/// Waveform strip (reference: black bar with dotted equalizer).
+struct WaveformStrip: View {
+    var progress: Double           // 0...1
+    var seed: Int = 7
+    var height: CGFloat = 46
+
+    var body: some View {
+        GeometryReader { geo in
+            let bars = 64
+            let gap: CGFloat = 3
+            let bw = (geo.size.width - 20 - gap * CGFloat(bars - 1)) / CGFloat(bars)
+            HStack(alignment: .center, spacing: gap) {
+                ForEach(0..<bars, id: \.self) { i in
+                    let played = Double(i) / Double(bars) < progress
+                    Capsule()
+                        .fill(played ? Color(hex: "D8D4CC") : Color(hex: "3E3E3E"))
+                        .frame(width: bw, height: barHeight(i, maxH: geo.size.height - 6))
+                }
+            }
+            .padding(.horizontal, 10)
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .frame(height: height)
+        .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color(hex: "161616")))
+        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.panelEdge, lineWidth: 2))
+        .accessibilityHidden(true)
+    }
+
+    private func barHeight(_ i: Int, maxH: CGFloat) -> CGFloat {
+        let a = sin(Double(i) * 0.55 + Double(seed) * 1.7)
+        let b = sin(Double(i) * 1.31 + Double(seed)) * 0.6
+        let c = sin(Double(i) * 2.9 + Double(seed) * 0.3) * 0.3
+        let v = abs(a + b + c) / 1.9
+        return max(4, CGFloat(v) * maxH)
+    }
+}
+
 /// Rotating vinyl (spec §7.2). Album art now fills the whole disc when present;
 /// spins at display refresh rate via TimelineView while playing.
 struct VinylHero: View {
@@ -222,5 +260,73 @@ struct VinylHero: View {
             }
             .rotationEffect(.degrees(angle))
         }
+    }
+}
+
+
+// MARK: - VinylDeck (vinyl + drag-to-scrub)
+
+/// Playing vinyl with optional drag-to-scrub (drag around the disc).
+/// onSeekBy receives signed seconds to jump whenever the drag passes another 24° detent.
+struct VinylDeck: View {
+    var isPlaying: Bool
+    var diameter: CGFloat
+    var labelText: String
+    var artwork: UIImage? = nil
+    var onSeekBy: ((Double) -> Void)? = nil
+
+    @State private var lastScrubAngle: Double? = nil
+    @State private var scrubAccum: Double = 0
+    @State private var appliedScrubTicks: Int = 0
+    @State private var scrubbedSeconds: Int = 0
+    @State private var scrubbing = false
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            VinylHero(isPlaying: isPlaying, diameter: diameter, labelText: labelText, artwork: artwork)
+                .frame(width: diameter, height: diameter)
+                .contentShape(Circle())
+                .gesture(scrubGesture)
+            if scrubbing {
+                Text(scrubbedSeconds >= 0 ? "+\(scrubbedSeconds)s" : "\(scrubbedSeconds)s")
+                    .font(Poolsuite.Fonts.pixel(10, bold: true))
+                    .foregroundStyle(Poolsuite.pal.panelText)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Poolsuite.pal.panel)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(Poolsuite.pal.panelEdge, lineWidth: 1))
+                    .padding(.trailing, 4)
+            }
+        }
+    }
+
+    private var scrubGesture: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .local)
+            .onChanged { value in
+                guard onSeekBy != nil else { return }
+                let center = CGPoint(x: diameter / 2, y: diameter / 2)
+                let angle = atan2(value.location.y - center.y, value.location.x - center.x) * 180 / .pi
+                if let last = lastScrubAngle {
+                    var delta = angle - last
+                    if delta > 180 { delta -= 360 } else if delta < -180 { delta += 360 }
+                    scrubAccum += delta
+                    let ticks = Int(scrubAccum / 24) // ~24° of vinyl = 2s of audio
+                    if ticks != appliedScrubTicks {
+                        onSeekBy?(Double(ticks - appliedScrubTicks) * 2.0)
+                        appliedScrubTicks = ticks
+                        scrubbedSeconds = ticks * 2
+                        scrubbing = true
+                    }
+                }
+                lastScrubAngle = angle
+            }
+            .onEnded { _ in
+                lastScrubAngle = nil
+                scrubAccum = 0
+                appliedScrubTicks = 0
+                scrubbedSeconds = 0
+                scrubbing = false
+            }
     }
 }

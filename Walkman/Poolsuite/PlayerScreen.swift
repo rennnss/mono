@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Player screen (spec §6): top bar + TV panel + channel dropdown +
-/// vinyl artwork scrubber + track box + seek bar + segmented transport.
+/// Player screen: top bar + TV panel + channel dropdown +
+/// vinyl artwork scrubber + track box + seek bar + transport.
 /// LIVE stream or local library.
 struct PlayerScreen: View {
     @EnvironmentObject var viewModel: WalkmanViewModel
@@ -19,12 +19,6 @@ struct PlayerScreen: View {
     @State private var showSettings = false
     @State private var showTheme = false
     @State private var showRemote = false
-
-    // Vinyl scrub state
-    @State private var lastScrubAngle: Double? = nil
-    @State private var scrubAccum: Double = 0
-    @State private var appliedScrubTicks: Int = 0
-    @State private var scrubbing = false
 
     var body: some View {
         ZStack {
@@ -229,28 +223,15 @@ struct PlayerScreen: View {
     // MARK: Vinyl (full-disc artwork, drag to scrub)
 
     private var vinylSection: some View {
-        GeometryReader { geo in
-            let d = min(geo.size.width * 0.62, 205)
-            ZStack(alignment: .topTrailing) {
-                VinylHero(isPlaying: isPlaying, diameter: d, labelText: vinylLabel, artwork: currentArtwork)
-                    .frame(width: d, height: d)
-                    .contentShape(Circle())
-                    .gesture(vinylDragGesture(side: d))
-                    .frame(maxWidth: .infinity, minHeight: d * 1.06)
-                if scrubbing {
-                    Text(scrubLabel)
-                        .font(Poolsuite.Fonts.pixel(10, bold: true))
-                        .foregroundStyle(Poolsuite.pal.panelText)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Poolsuite.pal.panel)
-                        .clipShape(Capsule())
-                        .overlay(Capsule().stroke(Poolsuite.pal.panelEdge, lineWidth: 1))
-                        .padding(.trailing, 8)
-                }
-            }
-        }
-        .frame(height: 225)
+        VinylDeck(
+            isPlaying: isPlaying,
+            diameter: 205,
+            labelText: vinylLabel,
+            artwork: currentArtwork,
+            onSeekBy: channel == .library ? { viewModel.seekBy($0) } : nil
+        )
+        .frame(maxWidth: .infinity)
+        .frame(height: 232)
         .overlay(alignment: .bottom) {
             if channel == .library {
                 Text("DRAG THE VINYL TO SCRUB")
@@ -259,43 +240,6 @@ struct PlayerScreen: View {
                     .tracking(1)
             }
         }
-    }
-
-    private var scrubLabel: String {
-        let seconds = appliedScrubTicks * 2
-        return seconds >= 0 ? "+\(seconds)s" : "\(seconds)s"
-    }
-
-    private func vinylDragGesture(side: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .local)
-            .onChanged { value in
-                guard channel == .library, audioDuration > 0 else { return }
-                let center = CGPoint(x: side / 2, y: side / 2)
-                let angle = atan2(value.location.y - center.y, value.location.x - center.x) * 180 / .pi
-                if let last = lastScrubAngle {
-                    var delta = angle - last
-                    if delta > 180 { delta -= 360 } else if delta < -180 { delta += 360 }
-                    scrubAccum += delta
-                    let ticks = Int(scrubAccum / 24) // ~24° of vinyl = 2s of audio
-                    if ticks != appliedScrubTicks {
-                        viewModel.seekBy(Double(ticks - appliedScrubTicks) * 2.0)
-                        appliedScrubTicks = ticks
-                        scrubbing = true
-                    }
-                }
-                lastScrubAngle = angle
-            }
-            .onEnded { _ in
-                lastScrubAngle = nil
-                scrubAccum = 0
-                appliedScrubTicks = 0
-                scrubbing = false
-            }
-    }
-
-    private var audioDuration: Double {
-        // AVAudioPlayer duration via the view model is not exposed; fall back to progress math.
-        viewModel.durationSeconds
     }
 
     // MARK: Track box + heart/share (spec §6, item 4)

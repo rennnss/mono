@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Mixtapes screen: local library only — import audio files/folders,
-/// pick what to play. Playback UI lives on the Player tab.
+/// Mixtapes screen: the "tape" experience for the local library —
+/// big picture-disc, waveform, LCD readout panels and transport —
+/// with the importable track list below.
 struct MixtapesScreen: View {
     @EnvironmentObject var viewModel: WalkmanViewModel
     @State private var showSettings = false
@@ -19,7 +20,17 @@ struct MixtapesScreen: View {
                     onRemote: { showRemote = true }
                 )
                 ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(spacing: 12) {
+                        vinylSection
+                        WaveformStrip(progress: viewModel.progress, seed: 11, height: 48)
+                        lcdPanels
+                        TransportBar(
+                            isPlaying: viewModel.isPlaying,
+                            onPlay: { viewModel.togglePlayPause() },
+                            onStop: { AudioManager.shared.stop() },
+                            onPrev: { viewModel.playPrevious() },
+                            onNext: { viewModel.playNext() }
+                        )
                         libraryHeader
                         importHint
                         trackList
@@ -46,7 +57,76 @@ struct MixtapesScreen: View {
         }
     }
 
-    // MARK: Header row (title + import button)
+    // MARK: Vinyl hero (full-disc artwork, drag to scrub)
+
+    private var vinylSection: some View {
+        GeometryReader { geo in
+            let d = min(geo.size.width * 0.78, 300)
+            VinylDeck(
+                isPlaying: viewModel.isPlaying,
+                diameter: d,
+                labelText: "SIDE A",
+                artwork: currentArtwork,
+                onSeekBy: { viewModel.seekBy($0) }
+            )
+            .frame(maxWidth: .infinity, minHeight: d * 1.04)
+        }
+        .frame(height: 320)
+    }
+
+    // MARK: LCD panels (left: meta, right: description)
+
+    private var lcdPanels: some View {
+        HStack(spacing: 10) {
+            LCDPanel {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(currentTitle)
+                        .font(Poolsuite.Fonts.pixel(13, bold: true))
+                        .foregroundStyle(Poolsuite.pal.panelText)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                    Text(currentArtist)
+                        .font(Poolsuite.Fonts.pixel(9))
+                        .foregroundStyle(Poolsuite.pal.accent)
+                        .lineLimit(1)
+                    Rectangle().fill(Color(hex: "3A3A3A")).frame(height: 1).padding(.vertical, 2)
+                    Text("DURATION  \(viewModel.durationClock)")
+                        .font(Poolsuite.Fonts.pixel(8))
+                        .foregroundStyle(Poolsuite.pal.panelText.opacity(0.75))
+                    Text(viewModel.currentTrackPosition.isEmpty ? "TAPE DECK" : viewModel.currentTrackPosition)
+                        .font(Poolsuite.Fonts.pixel(8))
+                        .foregroundStyle(Poolsuite.pal.panelText.opacity(0.55))
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }
+            .frame(height: 96)
+
+            LCDPanel {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("THE MIX")
+                        .font(Poolsuite.Fonts.pixel(9, bold: true))
+                        .foregroundStyle(Poolsuite.pal.accent)
+                    Text(mixBlurb)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Poolsuite.pal.panelText.opacity(0.92))
+                        .lineLimit(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }
+            .frame(height: 96)
+        }
+    }
+
+    private var mixBlurb: String {
+        if viewModel.allSongs.isEmpty {
+            return "Nothing on deck yet. Import files below and they will be waiting here next launch."
+        }
+        return "Local wax, served straight from this iPhone. Drag the vinyl to scrub, tap a track below to flip sides."
+    }
+
+    // MARK: Library list
 
     private var libraryHeader: some View {
         HStack(spacing: 10) {
@@ -77,16 +157,14 @@ struct MixtapesScreen: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Import audio files")
         }
-        .padding(.top, 4)
+        .padding(.top, 2)
     }
 
     private var importHint: some View {
-        Text("Files are copied into the app and kept between launches. Swipe or tap − to remove one.")
+        Text("Files are copied into the app; they persist between launches.")
             .font(.system(size: 11))
             .foregroundStyle(Poolsuite.pal.inkMuted)
     }
-
-    // MARK: Track list
 
     @ViewBuilder
     private var trackList: some View {
@@ -117,7 +195,7 @@ struct MixtapesScreen: View {
                 .foregroundStyle(Poolsuite.pal.inkMuted)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 34)
+        .padding(.vertical, 30)
         .overlay(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous)
             .stroke(Poolsuite.pal.hairline, style: StrokeStyle(lineWidth: 2, dash: [6, 4])))
     }
@@ -193,11 +271,25 @@ struct MixtapesScreen: View {
             .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.ink, lineWidth: 1.5))
         }
     }
+
+    private var currentArtwork: UIImage? {
+        if let a = viewModel.currentArtwork { return a }
+        return viewModel.allSongs.first(where: { $0.title == viewModel.currentTrack })?.artwork
+    }
+
+    private var currentTitle: String {
+        let t = viewModel.currentTrack
+        return (t == "No Tape" || t.isEmpty) ? "NO TAPE" : t.uppercased()
+    }
+
+    private var currentArtist: String {
+        let a = viewModel.currentArtist
+        return (a == "Unknown Artist" || a.isEmpty) ? "LOCAL FILE" : a.uppercased()
+    }
 }
 
 /// Tiny 4-bar animated equalizer for the playing row.
 struct EqualizerBars: View {
-    @State private var phase: Double = 0
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 12)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate

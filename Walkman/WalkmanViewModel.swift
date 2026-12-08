@@ -292,6 +292,11 @@ class WalkmanViewModel: ObservableObject {
     }
 
     var durationSeconds: Double { audioManager.duration }
+    var durationClock: String { formatTime(audioManager.duration) }
+    var currentTrackPosition: String {
+        guard let idx = allSongs.firstIndex(where: { $0.title == currentTrack }) else { return "" }
+        return "TRACK \(idx + 1) OF \(max(allSongs.count, 1))"
+    }
     var currentArtwork: UIImage? { albumArt }
 
     private func formatTime(_ time: TimeInterval) -> String {
