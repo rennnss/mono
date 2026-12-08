@@ -61,7 +61,7 @@ struct MixtapesScreen: View {
 
     private var vinylSection: some View {
         GeometryReader { geo in
-            let d = min(geo.size.width * 0.78, 300)
+            let d = min(geo.size.width * 0.86, 330)
             VinylDeck(
                 isPlaying: viewModel.isPlaying,
                 diameter: d,
@@ -71,7 +71,7 @@ struct MixtapesScreen: View {
             )
             .frame(maxWidth: .infinity, minHeight: d * 1.04)
         }
-        .frame(height: 320)
+        .frame(height: 336)
     }
 
     // MARK: LCD panels (left: meta, right: description)

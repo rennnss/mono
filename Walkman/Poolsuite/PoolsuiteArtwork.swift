@@ -9,53 +9,7 @@ struct DitheredSunsetView: View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             ZStack {
-                LinearGradient(colors: [
-                    Color(hex: "2E1A4E"), Color(hex: "6E2A56"),
-                    Color(hex: "B5443F"), Color(hex: "E2703A"), Color(hex: "F7A94E")
-                ], startPoint: .top, endPoint: .center)
-                VStack {
-                    Spacer()
-                    LinearGradient(colors: [
-                        Color(hex: "F7A94E"), Color(hex: "C65B3F"),
-                        Color(hex: "5A2A44"), Color(hex: "241A33")
-                    ], startPoint: .top, endPoint: .bottom)
-                    .frame(height: h * 0.42)
-                }
-                Canvas { context, size in
-                    let sunR = size.width * 0.30
-                    let sunCenter = CGPoint(x: size.width / 2, y: size.height * 0.52)
-                    context.fill(Path(ellipseIn: CGRect(x: sunCenter.x - sunR, y: sunCenter.y - sunR, width: sunR * 2, height: sunR * 2)),
-                                 with: .color(Color(hex: "FFD23F")))
-                    var y = sunCenter.y - sunR * 0.05
-                    var gap: CGFloat = 2
-                    while y < sunCenter.y + sunR {
-                        context.fill(Path(CGRect(x: sunCenter.x - sunR - 4, y: y, width: sunR * 2 + 8, height: gap)),
-                                     with: .color(Color(hex: "6E2A56")))
-                        y += gap + 7
-                        gap += 1.6
-                    }
-                    let colW = size.width * 0.16
-                    var ry = size.height * 0.56
-                    var i = 0
-                    while ry < size.height - 6 {
-                        let rowH: CGFloat = [4, 3, 5, 3, 6][i % 5]
-                        let inset = CGFloat(i) * 2.2
-                        context.fill(Path(CGRect(x: size.width / 2 - colW / 2 + inset / 2, y: ry, width: colW - inset, height: rowH)),
-                                     with: .color(Color(hex: "FFD23F").opacity(max(0.15, 0.75 - Double(i) * 0.07))))
-                        ry += rowH + 5
-                        i += 1
-                    }
-                    drawPalm(&context, at: CGPoint(x: size.width * 0.16, y: size.height * 0.62), scale: size.height / 180, color: Color(hex: "14101F"))
-                    drawPalm(&context, at: CGPoint(x: size.width * 0.88, y: size.height * 0.60), scale: size.height / 200, color: Color(hex: "14101F"), flip: true)
-                    var bx: CGFloat = 0
-                    let heights: [CGFloat] = [0.020, 0.038, 0.026, 0.052, 0.033, 0.044, 0.018, 0.030]
-                    for hh in heights {
-                        let bw = w / CGFloat(heights.count)
-                        context.fill(Path(CGRect(x: bx, y: size.height * 0.575 - size.height * hh, width: bw * 0.72, height: size.height * hh)),
-                                     with: .color(Color(hex: "1C1330")))
-                        bx += bw
-                    }
-                }
+                PoolsideScene()
                 // halftone dots
                 Canvas { context, size in
                     let step: CGFloat = 5
@@ -87,24 +41,6 @@ struct DitheredSunsetView: View {
         }
         .clipped()
         .accessibilityHidden(true)
-    }
-
-    private func drawPalm(_ ctx: inout GraphicsContext, at origin: CGPoint, scale: CGFloat, color: Color, flip: Bool = false) {
-        var p = Path()
-        let dir: CGFloat = flip ? -1 : 1
-        p.move(to: origin)
-        p.addQuadCurve(to: CGPoint(x: origin.x + 10 * dir * scale, y: origin.y - 52 * scale),
-                       control: CGPoint(x: origin.x + 2 * dir * scale, y: origin.y - 26 * scale))
-        ctx.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: 4.2 * scale, lineCap: .round))
-        let top = CGPoint(x: origin.x + 10 * dir * scale, y: origin.y - 52 * scale)
-        let fronds: [(CGFloat, CGFloat)] = [(-22, -10), (-14, -18), (0, -20), (14, -18), (22, -9)]
-        for (dx, dy) in fronds {
-            var f = Path()
-            f.move(to: top)
-            f.addQuadCurve(to: CGPoint(x: top.x + dx * scale, y: top.y + (-dy) * scale * 0.4 + 6 * scale),
-                           control: CGPoint(x: top.x + dx * 0.6 * scale, y: top.y + dy * scale))
-            ctx.stroke(f, with: .color(color), style: StrokeStyle(lineWidth: 3.4 * scale, lineCap: .round))
-        }
     }
 }
 
@@ -220,15 +156,13 @@ struct VinylHero: View {
                             .resizable()
                             .scaledToFill()
                     } else {
-                        ZStack {
-                            RadialGradient(colors: [Color(hex: "BDEAE3"), Color(hex: "46B8B0"), Color(hex: "2E8B87")],
-                                           center: .center, startRadius: 2, endRadius: diameter * 0.5)
-                            Text(labelText)
-                                .font(Poolsuite.Fonts.script(diameter * 0.09))
-                                .foregroundStyle(Color(hex: "123A37").opacity(0.9))
-                                .rotationEffect(.degrees(-12))
-                                .minimumScaleFactor(0.6)
-                                .lineLimit(1)
+                        ZStack(alignment: .bottom) {
+                            PoolsideScene()
+                            Text(labelText.lowercased() == "side a" ? "poolside" : labelText.lowercased())
+                                .font(Poolsuite.Fonts.script(diameter * 0.085))
+                                .foregroundStyle(.white.opacity(0.92))
+                                .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
+                                .padding(.bottom, diameter * 0.085)
                         }
                     }
                 }

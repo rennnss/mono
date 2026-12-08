@@ -273,6 +273,9 @@ struct PlayerScreen: View {
                         .font(Poolsuite.Fonts.pixel(10))
                         .foregroundStyle(Poolsuite.pal.inkMuted)
                         .lineLimit(1)
+                    if isLive {
+                        BlinkingBlock()
+                    }
                 }
             }
             .padding(.horizontal, 12)
@@ -380,5 +383,20 @@ private struct Triangle: Shape {
         p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
         p.closeSubpath()
         return p
+    }
+}
+
+
+/// Blinking VHS-style block cursor for the LIVE status line.
+private struct BlinkingBlock: View {
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.53)) { timeline in
+            let tick = Int(timeline.date.timeIntervalSinceReferenceDate / 0.53)
+            Text("▮")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(Poolsuite.pal.ink)
+                .opacity(tick % 2 == 0 ? 1 : 0.15)
+        }
+        .accessibilityHidden(true)
     }
 }
