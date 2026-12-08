@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Player screen (spec §6): top bar + TV panel + channel dropdown +
-/// track box + segmented transport. LIVE stream or local library.
+/// Player screen: top bar + TV panel + channel dropdown +
+/// vinyl artwork scrubber + track box + seek bar + transport.
+/// LIVE stream or local library.
 struct PlayerScreen: View {
     @EnvironmentObject var viewModel: WalkmanViewModel
     @ObservedObject private var radio = RadioService.shared
@@ -11,6 +12,7 @@ struct PlayerScreen: View {
         case library = "Local Library"
         var label: String { rawValue }
     }
+    @AppStorage("poolsuite.defaultChannel") private var defaultChannel: String = "live"
     @State private var channel: Channel = .live
     @State private var dropdownOpen = false
     @State private var liked = false
@@ -31,10 +33,18 @@ struct PlayerScreen: View {
                     ledOn: isPlaying
                 )
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 10) {
+                    VStack(spacing: 12) {
                         tvPanel
                         channelDropdown
+                        vinylSection
                         trackInfoRow
+                        PoolsuiteSeekBar(
+                            progress: isLive ? 1 : viewModel.progress,
+                            elapsed: isLive ? "LIVE" : viewModel.currentTimeString,
+                            remaining: isLive ? "ON AIR" : viewModel.remainingTimeString,
+                            isLive: isLive,
+                            onSeek: { frac in viewModel.seek(to: frac) }
+                        )
                         TransportBar(
                             isPlaying: isPlaying,
                             onPlay: { togglePlayback() },
@@ -59,6 +69,12 @@ struct PlayerScreen: View {
         .sheet(isPresented: $showSettings) { SettingsSheet() }
         .sheet(isPresented: $showTheme) { ThemeSheet() }
         .sheet(isPresented: $showRemote) { RemoteSheet() }
+        .onAppear {
+            channel = defaultChannel == "library" ? .library : .live
+        }
+        .onChange(of: defaultChannel) { _, newValue in
+            channel = newValue == "library" ? .library : .live
+        }
         .onDisappear {
             // Keep audio route tidy when leaving the player tab.
             if channel == .live { radio.stop() }
@@ -104,7 +120,7 @@ struct PlayerScreen: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.panelEdge, lineWidth: 2))
-            .frame(height: 205)
+            .frame(height: 185)
             .padding(.horizontal, 10)
 
             // footer strip
@@ -156,7 +172,7 @@ struct PlayerScreen: View {
                         .frame(width: 14, height: 9)
                         .rotationEffect(.degrees(dropdownOpen ? 180 : 0))
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 13)
                 .background(Poolsuite.pal.background)
                 .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
@@ -202,6 +218,28 @@ struct PlayerScreen: View {
             }
         }
         .zIndex(10)
+    }
+
+    // MARK: Vinyl (full-disc artwork, drag to scrub)
+
+    private var vinylSection: some View {
+        VinylDeck(
+            isPlaying: isPlaying,
+            diameter: 205,
+            labelText: vinylLabel,
+            artwork: currentArtwork,
+            onSeekBy: channel == .library ? { viewModel.seekBy($0) } : nil
+        )
+        .frame(maxWidth: .infinity)
+        .frame(height: 232)
+        .overlay(alignment: .bottom) {
+            if channel == .library {
+                Text("DRAG THE VINYL TO SCRUB")
+                    .font(Poolsuite.Fonts.pixel(8))
+                    .foregroundStyle(Poolsuite.pal.inkMuted)
+                    .tracking(1)
+            }
+        }
     }
 
     // MARK: Track box + heart/share (spec §6, item 4)
@@ -279,6 +317,7 @@ struct PlayerScreen: View {
 
     private var currentArtwork: UIImage? {
         guard !isLive else { return nil }
+        if let a = viewModel.currentArtwork { return a }
         return viewModel.allSongs.first(where: { $0.title == viewModel.currentTrack })?.artwork
     }
 
@@ -305,6 +344,12 @@ struct PlayerScreen: View {
             return radio.isBuffering ? "BUFFERING…" : (radio.isPlaying ? "ON AIR" : "OFF AIR")
         }
         return viewModel.currentTimeString
+    }
+
+    private var vinylLabel: String {
+        if isLive { return "POOLSUITE" }
+        let t = viewModel.currentTrack
+        return (t == "No Tape" || t.isEmpty) ? "MONO" : "SIDE A"
     }
 
     private var shareText: String {

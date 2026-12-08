@@ -132,6 +132,8 @@ class WalkmanViewModel: ObservableObject {
     
     private var activity: Activity<WalkmanAttributes>?
     private var accessedFolderURL: URL?
+    private var scannedItems: [MusicItem] = []
+    private var importedItems: [MusicItem] = []
     
     deinit {
         if let url = accessedFolderURL {
@@ -146,7 +148,8 @@ class WalkmanViewModel: ObservableObject {
     init() {
         setupBindings()
         loadTheme()
-        loadBookmark() // Load persisted folder
+        loadImportedLibrary() // Fast: restores copied-in imports from disk
+        loadBookmark() // Load persisted folder (merges with imports when scan completes)
         loadDefaultArt() // Load default art from folder
         loadPlaylists() // Load persisted playlists
         
@@ -284,12 +287,35 @@ class WalkmanViewModel: ObservableObject {
         audioManager.togglePlayPause()
     }
     
+    var remainingTimeString: String {
+        formatTime(max(0, audioManager.duration - audioManager.currentTime))
+    }
+
+    var durationSeconds: Double { audioManager.duration }
+    var durationClock: String { formatTime(audioManager.duration) }
+    var currentTrackPosition: String {
+        guard let idx = allSongs.firstIndex(where: { $0.title == currentTrack }) else { return "" }
+        return "TRACK \(idx + 1) OF \(max(allSongs.count, 1))"
+    }
+    var currentArtwork: UIImage? { albumArt }
+
     private func formatTime(_ time: TimeInterval) -> String {
         let minutes = Int(time) / 60
         let seconds = Int(time) % 60
         return String(format: "%d:%02d", minutes, seconds)
     }
     
+    /// Shuffle is on when the explicit mode is .shuffle or the PLAYBACK setting is enabled.
+    private var effectiveShuffle: Bool {
+        playbackMode == .shuffle || UserDefaults.standard.bool(forKey: "poolsuite.shuffle")
+    }
+
+    func seekBy(_ delta: TimeInterval) {
+        let duration = audioManager.duration
+        guard duration > 0 else { return }
+        audioManager.seek(to: min(max(0, audioManager.currentTime + delta), duration))
+    }
+
     func toggleMute() {
         audioManager.toggleMute()
     }
@@ -446,17 +472,7 @@ class WalkmanViewModel: ObservableObject {
     }
     
     func loadFile(url: URL) {
-        if url.hasDirectoryPath {
-            saveBookmark(for: url)
-            startAccessingFolder(url: url)
-            scanFolder(at: url)
-        } else {
-            // Single file - maybe add to a temp playlist?
-            // For now, just play it
-            let item = MusicItem(url: url, title: url.lastPathComponent, artwork: nil)
-            playlist = [item]
-            playTrack(item)
-        }
+        importURLs([url])
     }
     
     func scanFolder(at url: URL) {
@@ -529,16 +545,9 @@ class WalkmanViewModel: ObservableObject {
             }
             
             await MainActor.run {
-                self.allSongs = sortedResults.map { $0.1 }
-                self.hydratePlaylists()
-                
-                self.hydratePlaylists()
-                
-                // Always apply filters to update the view with new songs
-                self.applyFilters()
-                
-                // Signal that the app is ready (Dismiss Launch Screen)
-                
+                self.scannedItems = sortedResults.map { $0.1 }
+                self.rebuildLibrary()
+
                 // Signal that the app is ready (Dismiss Launch Screen)
                 withAnimation {
                     self.isReady = true
@@ -547,6 +556,108 @@ class WalkmanViewModel: ObservableObject {
         }
     }
     
+    // MARK: - Imported library (persisted on-device)
+
+    private func sortByTitle(_ items: [MusicItem]) -> [MusicItem] {
+        items.sorted {
+            cleanTitle($0.title).localizedCaseInsensitiveCompare(cleanTitle($1.title)) == .orderedAscending
+        }
+    }
+
+    private func rebuildLibrary() {
+        var seen = Set<UUID>()
+        var merged: [MusicItem] = []
+        for item in importedItems + scannedItems {
+            if seen.insert(item.id).inserted { merged.append(item) }
+        }
+        allSongs = sortByTitle(merged)
+        hydratePlaylists()
+        applyFilters()
+    }
+
+    private func loadImportedLibrary() {
+        importedItems = sortByTitle(ImportedLibrary.load())
+        if !importedItems.isEmpty {
+            allSongs = importedItems
+            applyFilters()
+            isReady = true
+        }
+    }
+
+    /// Import files (and/or folders) picked from the document picker.
+    /// Files are copied into the app; folders keep a security bookmark + rescan.
+    func importURLs(_ urls: [URL]) {
+        let folders = urls.filter { $0.hasDirectoryPath }
+        let files = urls.filter { !$0.hasDirectoryPath }
+
+        for folder in folders {
+            saveBookmark(for: folder)
+            startAccessingFolder(url: folder)
+            scanFolder(at: folder)
+        }
+
+        guard !files.isEmpty else { return }
+        Task {
+            let staged: [ImportedLibrary.StagedItem]
+            do {
+                staged = try await Task.detached(priority: .userInitiated) {
+                    try ImportedLibrary.stageImport(files)
+                }.value
+            } catch {
+                print("Import failed: \(error)")
+                return
+            }
+
+            let stagedItems = staged.map { $0.item }
+            await MainActor.run {
+                var seenIDs = Set(self.importedItems.map(\.id))
+                let fresh = stagedItems.filter { seenIDs.insert($0.id).inserted }
+                self.importedItems = self.sortByTitle(self.importedItems + fresh)
+                self.rebuildLibrary()
+                self.isReady = true
+                // Start playing the first imported track right away.
+                if let first = staged.first?.item { self.playTrack(first) }
+            }
+
+            // Enrich metadata in the background, then refresh the UI with tags/artwork.
+            for stagedItem in staged where stagedItem.isNew {
+                let url = stagedItem.item.url
+                let embedded = await MetadataFetcher.shared.embeddedMetadata(for: url)
+                let enriched = await MetadataFetcher.shared.enrich(
+                    fileURL: url,
+                    embeddedTitle: embedded.title,
+                    embeddedArtist: embedded.artist,
+                    embeddedAlbum: embedded.album
+                )
+                let title = embedded.title ?? enriched.title
+                let artist = embedded.artist ?? enriched.artist
+                let album = embedded.album ?? enriched.album
+                let artwork: UIImage? = embedded.artwork ?? enriched.artwork
+                ImportedLibrary.finalize(id: stagedItem.item.id, title: title, artist: artist, album: album, artwork: artwork)
+                await MainActor.run {
+                    self.updateImportedItem(id: stagedItem.item.id, title: title, artist: artist, album: album, artwork: artwork)
+                }
+            }
+        }
+    }
+
+    private func updateImportedItem(id: UUID, title: String, artist: String, album: String, artwork: UIImage?) {
+        guard let index = importedItems.firstIndex(where: { $0.id == id }) else { return }
+        let old = importedItems[index]
+        importedItems[index] = MusicItem(id: old.id, url: old.url, title: title, artist: artist, album: album, artwork: artwork)
+        rebuildLibrary()
+    }
+
+    /// Remove an imported track from the app (deletes the copied file).
+    func deleteImportedTrack(_ item: MusicItem) {
+        importedItems.removeAll { $0.id == item.id }
+        ImportedLibrary.remove(id: item.id)
+        if audioManager.audioPlayer?.url == item.url {
+            audioManager.stop()
+        }
+        rebuildLibrary()
+    }
+
     private func hydratePlaylists() {
         for i in 0..<playlists.count {
             var hydratedItems: [MusicItem] = []
@@ -641,10 +752,10 @@ class WalkmanViewModel: ObservableObject {
             return
         }
 
-        // Shuffle Mode
-        if playbackMode == .shuffle {
+        // Shuffle Mode (explicit shuffle mode or the PLAYBACK setting)
+        if effectiveShuffle {
             if let randomItem = playlist.randomElement() {
-                playTrack(randomItem)
+                playTrack(randomItem, populateQueue: false)
             }
             return
         }
@@ -673,8 +784,8 @@ class WalkmanViewModel: ObservableObject {
             return
         }
         
-        // In Shuffle mode, Previous always restarts the song
-        if playbackMode == .shuffle {
+        // In shuffle mode, Previous always restarts the song
+        if effectiveShuffle {
             audioManager.seek(to: 0)
             return
         }
@@ -774,9 +885,6 @@ class WalkmanViewModel: ObservableObject {
         
         switch playbackMode {
         case .none:
-            // Check queue here as well if not handled by playNext logic implicitly, 
-            // but playNext handles it. However, we need to pass the index.
-            // If queue has items, playNext will prioritize them.
             playNext(currentIndex: currentIndex)
         case .repeatAll:
             playNext(currentIndex: currentIndex, loop: true)
@@ -786,7 +894,7 @@ class WalkmanViewModel: ObservableObject {
             }
         case .shuffle:
             if let randomItem = playlist.randomElement() {
-                playTrack(randomItem)
+                playTrack(randomItem, populateQueue: false)
             }
         }
     }

@@ -112,7 +112,7 @@ enum Poolsuite {
         static let border: CGFloat = 2
         static let radius: CGFloat = 4
         static let panelRadius: CGFloat = 6
-        static let margin: CGFloat = 16
+        static let margin: CGFloat = 20
         static let gap: CGFloat = 10
         /// Cap for the centred content column on wide screens (iPad/landscape).
         static let contentMaxWidth: CGFloat = 560
@@ -221,55 +221,6 @@ struct PixelButtonStyle: ButtonStyle {
             }
             .offset(y: configuration.isPressed ? 2 : 0)
             .animation(.easeOut(duration: 0.06), value: configuration.isPressed)
-    }
-}
-
-/// Segmented transport cell pair, spec §6.
-struct SegmentedPixelControl: View {
-    enum Cell { case play, stop, prev, next }
-    let left: Cell
-    let right: Cell
-    var active: (Cell) -> Bool
-    var action: (Cell) -> Void
-    var cellWidth: CGFloat = 72
-
-    var body: some View {
-        HStack(spacing: 0) {
-            cellView(left)
-            Rectangle().fill(Poolsuite.pal.ink).frame(width: Poolsuite.Layout.border)
-            cellView(right)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Poolsuite.Layout.radius, style: .continuous)
-                .stroke(Poolsuite.pal.ink, lineWidth: Poolsuite.Layout.border)
-        )
-    }
-
-    @ViewBuilder
-    private func cellView(_ cell: Cell) -> some View {
-        let isActive = active(cell)
-        Button {
-            Poolsuite.interact()
-            action(cell)
-        } label: {
-            PixelGlyph(kind: cell == .play ? .play : cell == .stop ? .stop : cell == .prev ? .prev : .next,
-                       size: 20,
-                       color: .black)
-                .frame(width: cellWidth, height: 52)
-                .background(isActive ? Poolsuite.pal.accent : Poolsuite.pal.background)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(accessibility(for: cell))
-    }
-
-    private func accessibility(for cell: Cell) -> String {
-        switch cell {
-        case .play: return "Play"
-        case .stop: return "Stop"
-        case .prev: return "Previous track"
-        case .next: return "Next track"
-        }
     }
 }
 

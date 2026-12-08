@@ -275,8 +275,8 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $viewModel.showDocumentPicker) {
-                DocumentPicker(isPresented: $viewModel.showDocumentPicker) { url in
-                    viewModel.loadFile(url: url)
+                DocumentPicker(isPresented: $viewModel.showDocumentPicker) { urls in
+                    viewModel.importURLs(urls)
                 }
             }
             .sheet(isPresented: $showQueueEdit) {

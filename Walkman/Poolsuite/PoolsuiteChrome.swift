@@ -160,11 +160,13 @@ struct PoolsuiteTabBar: View {
 
 // MARK: - Speaker grille with DYNAMIC STEREO text
 struct SpeakerGrille: View {
-    var width: CGFloat = 96
+    /// nil = fill available width (used by the transport bar)
+    var width: CGFloat? = nil
     var body: some View {
         ZStack {
             Canvas { context, size in
-                let r = CGRect(x: size.width / 2 - 40, y: 0, width: 80, height: size.height)
+                guard size.width > 24 else { return }
+                let r = CGRect(x: 4, y: 0, width: size.width - 8, height: size.height)
                 let step: CGFloat = 6
                 var x = r.minX + 3
                 while x < r.maxX {
@@ -189,11 +191,37 @@ struct SpeakerGrille: View {
                 .background(Poolsuite.pal.background)
         }
         .frame(width: width, height: 46)
+        .frame(maxWidth: width == nil ? .infinity : nil)
         .accessibilityHidden(true)
     }
 }
 
-// MARK: - Shared transport row (spec §6.5)
+// MARK: - Transport buttons + row (reference style)
+
+/// Big rounded transport buttons: teal play, cream stop/skip.
+private struct TransportButton: View {
+    let kind: PixelGlyphKind
+    var fill: Color
+    var action: () -> Void
+    var accessibility: String
+
+    var body: some View {
+        Button(action: {
+            Poolsuite.interact()
+            action()
+        }) {
+            PixelGlyph(kind: kind, size: 21, color: Color(hex: "141414"))
+                .frame(width: 62, height: 52)
+                .background(fill)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Color(hex: "141414"), lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibility)
+    }
+}
+
+/// Layout: [teal play/pause] [cream stop]   DYNAMIC STEREO grille   [prev] [next]
 struct TransportBar: View {
     let isPlaying: Bool
     let onPlay: () -> Void   // toggle play/pause
@@ -201,38 +229,98 @@ struct TransportBar: View {
     let onPrev: () -> Void
     let onNext: () -> Void
 
+    private let cream = Color(hex: "F5F0E6")
+    private let teal = Color(hex: "6FCBD0")
+
     var body: some View {
         HStack(spacing: 10) {
-            SegmentedPixelControl(
-                left: .play,
-                right: .stop,
-                active: { $0 == .play ? isPlaying : !isPlaying },
-                action: { cell in
-                    switch cell {
-                    case .play: onPlay()
-                    case .stop: onStop()
-                    default: break
+            TransportButton(kind: isPlaying ? .stop : .play, fill: teal, action: onPlay,
+                            accessibility: isPlaying ? "Pause" : "Play")
+            TransportButton(kind: .stop, fill: cream, action: onStop, accessibility: "Stop")
+            SpeakerGrille()
+            TransportButton(kind: .prev, fill: cream, action: onPrev, accessibility: "Previous track")
+            TransportButton(kind: .next, fill: cream, action: onNext, accessibility: "Next track")
+        }
+        .frame(height: 56)
+    }
+}
+
+// MARK: - Seek bar (progress on the bar itself)
+
+/// Playback progress bar: filled track, knob, and the elapsed/total time
+/// rendered on top of the bar itself. Drag or tap to seek.
+struct PoolsuiteSeekBar: View {
+    let progress: Double           // 0...1
+    let elapsed: String
+    let remaining: String
+    var isLive: Bool = false       // live radio: no seeking, shows LIVE
+    var onSeek: ((Double) -> Void)? = nil
+
+    @State private var dragProgress: Double? = nil
+
+    private var shownProgress: Double {
+        min(1, max(0, dragProgress ?? progress))
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let knob: CGFloat = 16
+            let trackH: CGFloat = 10
+            let fillW = max(0, w * CGFloat(shownProgress))
+            ZStack(alignment: .leading) {
+                // Track
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(Poolsuite.pal.ink.opacity(0.16))
+                    .frame(height: trackH)
+                // Fill
+                if fillW > 0 {
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(Poolsuite.pal.accent)
+                        .frame(width: fillW, height: trackH)
+                }
+                // Time caption ON the bar
+                Text(isLive ? "LIVE" : "\(elapsed) / -\(remaining)")
+                    .font(Poolsuite.Fonts.pixel(9, bold: true))
+                    .foregroundStyle(Poolsuite.pal.ink)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(Poolsuite.pal.background.opacity(0.85))
+                    .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                    .frame(maxWidth: .infinity, alignment: .center)
+                // Knob
+                if !isLive {
+                    Circle()
+                        .fill(Poolsuite.pal.background)
+                        .overlay(Circle().stroke(Poolsuite.pal.ink, lineWidth: 2))
+                        .frame(width: knob, height: knob)
+                        .offset(x: min(max(0, fillW - knob / 2), w - knob))
+                }
+            }
+            .frame(height: 30)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                    .onChanged { value in
+                        guard !isLive else { return }
+                        dragProgress = min(1, max(0, Double(value.location.x / w)))
                     }
-                },
-                cellWidth: 68
-            )
-            Spacer(minLength: 4)
-            SpeakerGrille(width: 84)
-            Spacer(minLength: 4)
-            SegmentedPixelControl(
-                left: .prev,
-                right: .next,
-                active: { _ in false },
-                action: { cell in
-                    switch cell {
-                    case .prev: onPrev()
-                    case .next: onNext()
-                    default: break
+                    .onEnded { value in
+                        guard !isLive else { return }
+                        let target = min(1, max(0, Double(value.location.x / w)))
+                        dragProgress = nil
+                        onSeek?(target)
                     }
-                },
-                cellWidth: 68
             )
         }
-        .frame(height: 58)
+        .frame(height: 30)
+        .accessibilityElement()
+        .accessibilityLabel(isLive ? "Live broadcast" : "Seek")
+        .accessibilityValue(isLive ? "On air" : "\(elapsed) elapsed, \(remaining) remaining")
+        .accessibilityAdjustableAction { direction in
+            guard !isLive else { return }
+            let delta: Double = direction == .increment ? 0.05 : -0.05
+            onSeek?(min(1, max(0, shownProgress + delta)))
+        }
     }
 }

@@ -127,33 +127,33 @@ struct PoolTVLogo: View {
     }
 }
 
-/// Waveform strip (spec §7.3): dark bar with grey columns, played part lighter.
+
+/// Waveform strip (reference: black bar with dotted equalizer).
 struct WaveformStrip: View {
     var progress: Double           // 0...1
     var seed: Int = 7
-    var height: CGFloat = 39
+    var height: CGFloat = 46
 
     var body: some View {
         GeometryReader { geo in
             let bars = 64
-            let gap: CGFloat = 2
-            let bw = (geo.size.width - gap * CGFloat(bars - 1)) / CGFloat(bars)
+            let gap: CGFloat = 3
+            let bw = (geo.size.width - 20 - gap * CGFloat(bars - 1)) / CGFloat(bars)
             HStack(alignment: .center, spacing: gap) {
                 ForEach(0..<bars, id: \.self) { i in
                     let played = Double(i) / Double(bars) < progress
                     Capsule()
-                        .fill(played ? Color(hex: "CFCFCF") : Color(hex: "4A4A4A"))
-                        .frame(width: bw, height: barHeight(i, maxH: geo.size.height - 8))
+                        .fill(played ? Color(hex: "D8D4CC") : Color(hex: "3E3E3E"))
+                        .frame(width: bw, height: barHeight(i, maxH: geo.size.height - 6))
                 }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 10)
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .frame(height: height)
         .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color(hex: "161616")))
         .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.panelEdge, lineWidth: 2))
-        .overlay(DitherOverlay(opacity: 0.08).clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous)))
-        .accessibilityLabel("Seek bar")
+        .accessibilityHidden(true)
     }
 
     private func barHeight(_ i: Int, maxH: CGFloat) -> CGFloat {
@@ -165,71 +165,168 @@ struct WaveformStrip: View {
     }
 }
 
-/// Rotating vinyl with teal or album-art label (spec §7.2).
+/// Rotating vinyl (spec §7.2). Album art now fills the whole disc when present;
+/// spins at display refresh rate via TimelineView while playing.
 struct VinylHero: View {
     var isPlaying: Bool
     var diameter: CGFloat
     var labelText: String
     var artwork: UIImage? = nil
 
-    @State private var rotation: Double = 0
+    @State private var frozenAngle: Double = 0
 
     var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 120.0, paused: !isPlaying)) { timeline in
+            vinyl(angle: angle(at: timeline.date))
+        }
+        .onChange(of: isPlaying) { _, playing in
+            if !playing {
+                frozenAngle = Date().timeIntervalSinceReferenceDate * 36
+            }
+        }
+        .accessibilityLabel(isPlaying ? "Vinyl record, spinning" : "Vinyl record, paused")
+        .accessibilityHint("Drag around the vinyl to scrub the track")
+    }
+
+    private func angle(at date: Date) -> Double {
+        isPlaying ? date.timeIntervalSinceReferenceDate * 36 : frozenAngle
+    }
+
+    @ViewBuilder
+    private func vinyl(angle: Double) -> some View {
         ZStack {
+            // outer halo rings
             ForEach([1.09, 1.17, 1.25], id: \.self) { scale in
                 Circle()
                     .stroke(Poolsuite.pal.ink.opacity(0.06), lineWidth: 1.5)
                     .frame(width: diameter * scale, height: diameter * scale)
             }
-            Circle()
-                .fill(
-                    AngularGradient(colors: [
-                        Color(white: 0.13), Color(white: 0.23), Color(white: 0.10),
-                        Color(white: 0.26), Color(white: 0.13), Color(white: 0.22), Color(white: 0.13)
-                    ], center: .center)
-                )
-                .frame(width: diameter, height: diameter)
-                .overlay(Circle().stroke(Color.black, lineWidth: 3))
-                .overlay(
-                    ZStack {
-                        ForEach([0.86, 0.72, 0.58], id: \.self) { s in
-                            Circle().stroke(Color.white.opacity(0.07), lineWidth: 1.2).scaleEffect(s)
+            // Rotating assembly
+            ZStack {
+                // Vinyl base (dark rim)
+                Circle()
+                    .fill(
+                        AngularGradient(colors: [
+                            Color(white: 0.11), Color(white: 0.22), Color(white: 0.09),
+                            Color(white: 0.25), Color(white: 0.11), Color(white: 0.22), Color(white: 0.11)
+                        ], center: .center)
+                    )
+                    .frame(width: diameter, height: diameter)
+                    .overlay(Circle().stroke(Color.black, lineWidth: 3))
+                // Full-disc artwork (or teal default label art)
+                Group {
+                    if let artwork {
+                        Image(uiImage: artwork)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        ZStack {
+                            RadialGradient(colors: [Color(hex: "BDEAE3"), Color(hex: "46B8B0"), Color(hex: "2E8B87")],
+                                           center: .center, startRadius: 2, endRadius: diameter * 0.5)
+                            Text(labelText)
+                                .font(Poolsuite.Fonts.script(diameter * 0.09))
+                                .foregroundStyle(Color(hex: "123A37").opacity(0.9))
+                                .rotationEffect(.degrees(-12))
+                                .minimumScaleFactor(0.6)
+                                .lineLimit(1)
                         }
                     }
-                )
-            Group {
-                if let artwork {
-                    Image(uiImage: artwork)
-                        .resizable()
-                        .scaledToFill()
-                } else {
-                    ZStack {
-                        RadialGradient(colors: [Color(hex: "BDEAE3"), Color(hex: "46B8B0")], center: .center, startRadius: 2, endRadius: diameter * 0.155)
-                        Text(labelText)
-                            .font(Poolsuite.Fonts.script(diameter * 0.065))
-                            .foregroundStyle(Color.white.opacity(0.95))
-                            .rotationEffect(.degrees(-12))
-                    }
                 }
+                .frame(width: diameter * 0.94, height: diameter * 0.94)
+                .clipShape(Circle())
+                // Groove highlights over the artwork so it still reads as vinyl
+                ForEach([0.86, 0.70, 0.54, 0.38] as [CGFloat], id: \.self) { s in
+                    Circle()
+                        .stroke(Color.white.opacity(0.10), lineWidth: 1.2)
+                        .frame(width: diameter * s, height: diameter * s)
+                }
+                Circle()
+                    .stroke(Color.black.opacity(0.35), lineWidth: 1.5)
+                    .frame(width: diameter * 0.20, height: diameter * 0.20)
+                // Specular sweep
+                Circle()
+                    .fill(AngularGradient(colors: [.clear, .white.opacity(0.22), .clear, .clear, .white.opacity(0.10), .clear],
+                                          center: .center, startAngle: .degrees(0), endAngle: .degrees(360)))
+                    .frame(width: diameter * 0.94, height: diameter * 0.94)
+                    .blendMode(.screen)
+                // Spindle
+                Circle()
+                    .fill(Color(hex: "141414"))
+                    .frame(width: diameter * 0.085, height: diameter * 0.085)
+                    .overlay(Circle().stroke(Color(hex: "565656"), lineWidth: 1.4))
+                Circle()
+                    .fill(Color(hex: "D8D4CC").opacity(0.9))
+                    .frame(width: diameter * 0.028, height: diameter * 0.028)
             }
-            .frame(width: diameter * 0.31, height: diameter * 0.31)
-            .clipShape(Circle())
-            .overlay(Circle().stroke(Color.white.opacity(0.9), lineWidth: 3))
-            .overlay(Circle().stroke(Color.black.opacity(0.25), lineWidth: 1).padding(6))
-            Circle().fill(Color(hex: "141414")).frame(width: diameter * 0.07, height: diameter * 0.07)
-                .overlay(Circle().stroke(Color(hex: "555555"), lineWidth: 1.2))
+            .rotationEffect(.degrees(angle))
         }
-        .rotationEffect(.degrees(rotation))
-        .onAppear { if isPlaying { startSpin() } }
-        .onChange(of: isPlaying) { _, spinning in
-            if spinning { startSpin() }
+    }
+}
+
+
+// MARK: - VinylDeck (vinyl + drag-to-scrub)
+
+/// Playing vinyl with optional drag-to-scrub (drag around the disc).
+/// onSeekBy receives signed seconds to jump whenever the drag passes another 24° detent.
+struct VinylDeck: View {
+    var isPlaying: Bool
+    var diameter: CGFloat
+    var labelText: String
+    var artwork: UIImage? = nil
+    var onSeekBy: ((Double) -> Void)? = nil
+
+    @State private var lastScrubAngle: Double? = nil
+    @State private var scrubAccum: Double = 0
+    @State private var appliedScrubTicks: Int = 0
+    @State private var scrubbedSeconds: Int = 0
+    @State private var scrubbing = false
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            VinylHero(isPlaying: isPlaying, diameter: diameter, labelText: labelText, artwork: artwork)
+                .frame(width: diameter, height: diameter)
+                .contentShape(Circle())
+                .gesture(scrubGesture)
+            if scrubbing {
+                Text(scrubbedSeconds >= 0 ? "+\(scrubbedSeconds)s" : "\(scrubbedSeconds)s")
+                    .font(Poolsuite.Fonts.pixel(10, bold: true))
+                    .foregroundStyle(Poolsuite.pal.panelText)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Poolsuite.pal.panel)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(Poolsuite.pal.panelEdge, lineWidth: 1))
+                    .padding(.trailing, 4)
+            }
         }
-        .accessibilityLabel("Vinyl record")
     }
 
-    private func startSpin() {
-        withAnimation(.linear(duration: 10).repeatForever(autoreverses: false)) {
-            rotation += 360
-        }
+    private var scrubGesture: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .local)
+            .onChanged { value in
+                guard onSeekBy != nil else { return }
+                let center = CGPoint(x: diameter / 2, y: diameter / 2)
+                let angle = atan2(value.location.y - center.y, value.location.x - center.x) * 180 / .pi
+                if let last = lastScrubAngle {
+                    var delta = angle - last
+                    if delta > 180 { delta -= 360 } else if delta < -180 { delta += 360 }
+                    scrubAccum += delta
+                    let ticks = Int(scrubAccum / 24) // ~24° of vinyl = 2s of audio
+                    if ticks != appliedScrubTicks {
+                        onSeekBy?(Double(ticks - appliedScrubTicks) * 2.0)
+                        appliedScrubTicks = ticks
+                        scrubbedSeconds = ticks * 2
+                        scrubbing = true
+                    }
+                }
+                lastScrubAngle = angle
+            }
+            .onEnded { _ in
+                lastScrubAngle = nil
+                scrubAccum = 0
+                appliedScrubTicks = 0
+                scrubbedSeconds = 0
+                scrubbing = false
+            }
     }
 }

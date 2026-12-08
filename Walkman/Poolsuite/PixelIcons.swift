@@ -10,7 +10,7 @@ enum PixelGlyphKind {
 struct PixelGlyph: View {
     let kind: PixelGlyphKind
     var size: CGFloat = 20
-    var color: Color = .black
+    var color: Color = Poolsuite.pal.ink
 
     var body: some View {
         Canvas { context, size in
