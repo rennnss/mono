@@ -126,7 +126,7 @@ struct PlayerScreen: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Poolsuite.pal.panelEdge, lineWidth: 2))
-            .frame(height: 205)
+            .frame(height: 185)
             .padding(.horizontal, 10)
 
             // footer strip
@@ -230,7 +230,7 @@ struct PlayerScreen: View {
 
     private var vinylSection: some View {
         GeometryReader { geo in
-            let d = min(geo.size.width * 0.74, 225)
+            let d = min(geo.size.width * 0.62, 205)
             ZStack(alignment: .topTrailing) {
                 VinylHero(isPlaying: isPlaying, diameter: d, labelText: vinylLabel, artwork: currentArtwork)
                     .frame(width: d, height: d)
@@ -250,7 +250,7 @@ struct PlayerScreen: View {
                 }
             }
         }
-        .frame(height: 245)
+        .frame(height: 225)
         .overlay(alignment: .bottom) {
             if channel == .library {
                 Text("DRAG THE VINYL TO SCRUB")

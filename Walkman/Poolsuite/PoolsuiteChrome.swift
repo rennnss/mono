@@ -160,11 +160,13 @@ struct PoolsuiteTabBar: View {
 
 // MARK: - Speaker grille with DYNAMIC STEREO text
 struct SpeakerGrille: View {
-    var width: CGFloat = 96
+    /// nil = fill available width (used by the transport bar)
+    var width: CGFloat? = nil
     var body: some View {
         ZStack {
             Canvas { context, size in
-                let r = CGRect(x: size.width / 2 - 40, y: 0, width: 80, height: size.height)
+                guard size.width > 24 else { return }
+                let r = CGRect(x: 4, y: 0, width: size.width - 8, height: size.height)
                 let step: CGFloat = 6
                 var x = r.minX + 3
                 while x < r.maxX {
@@ -189,6 +191,7 @@ struct SpeakerGrille: View {
                 .background(Poolsuite.pal.background)
         }
         .frame(width: width, height: 46)
+        .frame(maxWidth: width == nil ? .infinity : nil)
         .accessibilityHidden(true)
     }
 }
@@ -202,7 +205,7 @@ struct TransportBar: View {
     let onNext: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             SegmentedPixelControl(
                 left: .play,
                 right: .stop,
@@ -214,11 +217,9 @@ struct TransportBar: View {
                     default: break
                     }
                 },
-                cellWidth: 68
+                cellWidth: 60
             )
-            Spacer(minLength: 4)
-            SpeakerGrille(width: 84)
-            Spacer(minLength: 4)
+            SpeakerGrille()
             SegmentedPixelControl(
                 left: .prev,
                 right: .next,
@@ -230,10 +231,10 @@ struct TransportBar: View {
                     default: break
                     }
                 },
-                cellWidth: 68
+                cellWidth: 60
             )
         }
-        .frame(height: 58)
+        .frame(height: 56)
     }
 }
 

@@ -112,7 +112,7 @@ enum Poolsuite {
         static let border: CGFloat = 2
         static let radius: CGFloat = 4
         static let panelRadius: CGFloat = 6
-        static let margin: CGFloat = 16
+        static let margin: CGFloat = 20
         static let gap: CGFloat = 10
         /// Cap for the centred content column on wide screens (iPad/landscape).
         static let contentMaxWidth: CGFloat = 560
